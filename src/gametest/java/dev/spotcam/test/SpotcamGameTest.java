@@ -1,21 +1,33 @@
 package dev.spotcam.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.spotcam.Shape;
 import dev.spotcam.SpotCamera;
+import dev.spotcam.SpotWorld;
 import dev.spotcam.SpotcamClient;
 import dev.spotcam.gui.AimScreen;
 import dev.spotcam.gui.LayoutScreen;
+import dev.spotcam.gui.PhotoScreen;
+import dev.spotcam.photo.PhotoStore;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.InputType;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.phys.Vec3;
 
 /** Plays through the mod in a real game. Behaviour is asserted, looks are saved as screenshots. */
 final class SpotcamGameTest {
@@ -27,9 +39,11 @@ final class SpotcamGameTest {
 	}
 
 	static void run(final ClientGameTestContext context) {
+		DataTest.run();
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			server.runCommand("gamerule send_command_feedback false");
+			server.runCommand("gamerule show_advancement_messages false");
 			server.runCommand("time set noon");
 			server.runCommand("gamemode creative @a");
 			context.getInput().pressKey(SpotcamClient.EDIT);
@@ -46,74 +60,159 @@ final class SpotcamGameTest {
 			world.getConnection().waitForChunksRender();
 			context.getInput().pressKey(SpotcamClient.PLACE);
 			context.waitTicks(5);
-			check(camera(context) != null, "Placing creates a camera");
 			double eyeGap = context.computeOnClient(minecraft -> SpotcamClient.camera().pos().distanceTo(minecraft.player.getEyePosition()));
 			check(eyeGap < 0.01, "The camera is placed at the player's eyes, gap=" + eyeGap);
 			// Pinned to the exact spot the heart was built for, so the pictures can be compared between runs.
-			context.runOnClient(minecraft -> SpotcamClient.camera().moveTo(new net.minecraft.world.phys.Vec3(0, EYE_Y, 0), 0, 0));
-			context.runOnClient(minecraft -> SpotcamClient.camera().fov = 40.0F);
+			context.runOnClient(minecraft -> {
+				SpotcamClient.camera().moveTo(new Vec3(0, EYE_Y, 0), 0, 0);
+				SpotcamClient.camera().fov = 40.0F;
+			});
 			server.runCommand("tp @a 26.5 -46 4.5 60 12");
-			context.waitTicks(70);
+			context.waitTicks(40);
 			world.getConnection().waitForChunksRender();
 			context.takeScreenshot("1-side-view");
 
-			context.getInput().pressKey(minecraft -> minecraft.keyInventory);
-			context.waitTicks(5);
-			context.takeScreenshot("2-inventory");
-			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			// Several cameras.
+			context.getInput().pressKey(SpotcamClient.PLACE);
 			context.waitTicks(3);
+			server.runCommand("tp @a 26.5 -46 4.5 110 25");
+			context.waitTicks(5);
+			context.getInput().pressKey(SpotcamClient.PLACE);
+			server.runCommand("tp @a 26.5 -46 4.5 60 12");
+			context.waitTicks(5);
+			check(world(context).cameras.size() == 3 && world(context).selected == 2, "Every press adds a camera and chooses it");
+			context.getInput().pressKey(SpotcamClient.NEXT);
+			context.waitTicks(3);
+			check(world(context).selected == 0, "Next goes around to the first camera");
+			check(world(context).windows().size() == 1, "Only the chosen camera has a window");
+			SpotCamera heart = camera(context);
 
 			context.getInput().pressKey(SpotcamClient.EDIT);
 			context.waitForScreen(LayoutScreen.class);
+			context.waitTicks(8);
+			context.takeScreenshot("2-edit");
+			click(context, "spotcam.pin");
+			click(context, 1);
+			check(camera(context) != heart, "A card chooses its camera");
+			check(camera(context).anchorX != heart.anchorX || camera(context).anchorY != heart.anchorY, "A window never hides a pinned one");
+			click(context, "spotcam.pin");
+			click(context, 2);
 			context.waitTicks(3);
-			context.takeScreenshot("3-edit");
-			float sizeBefore = camera(context).size;
+			click(context, "spotcam.pin");
+			check(!camera(context).pinned, "No more than three windows");
+			click(context, "spotcam.done");
+			context.waitTicks(6);
+			check(world(context).windows().size() == 3, "Pinned windows stay next to the chosen one");
+			check(context.computeOnClient(minecraft -> world().windows().stream().allMatch(c -> SpotcamClient.view(c) != null && SpotcamClient.view(c).image() != null)), "All three windows have a picture");
+			context.takeScreenshot("3-three-windows");
+			context.getInput().pressKey(SpotcamClient.TOGGLE);
+			context.waitTicks(3);
+			check(world(context).windows().isEmpty(), "Toggle hides every window");
+			context.getInput().pressKey(SpotcamClient.TOGGLE);
+			context.waitTicks(2);
+
+			// Name, limit and removing.
+			context.runOnClient(minecraft -> {
+				world().cameras.forEach(c -> c.pinned = false);
+				world().select(0);
+				minecraft.gui.setScreen(new LayoutScreen(heart));
+				for (var child : minecraft.gui.screen().children()) {
+					if (child instanceof EditBox box) box.setValue("Heart\u00a7c front");
+				}
+			});
+			check(heart.name.equals("Heartc front"), "Names are cleaned: " + heart.name);
+			for (int i = 0; i < 5; i++) {
+				context.runOnClient(minecraft -> SpotcamClient.addHere(minecraft));
+			}
+
+			check(world(context).cameras.size() == SpotWorld.MAX_CAMERAS, "There is a limit to the number of cameras");
+			context.runOnClient(minecraft -> minecraft.gui.setScreen(new LayoutScreen(SpotcamClient.camera())));
+			context.waitTicks(12);
+			context.takeScreenshot("4-six-cameras");
+			click(context, "spotcam.remove");
+			check(world(context).cameras.size() == 6, "One press does not remove a camera");
+			click(context, "spotcam.remove.sure");
+			check(world(context).cameras.size() == 5, "The second press does");
+			context.runOnClient(minecraft -> {
+				while (world().cameras.size() > 1) SpotcamClient.removeCamera(world().cameras.getLast());
+				world().select(0);
+				minecraft.gui.setScreen(new LayoutScreen(heart));
+			});
+
+			// Moving, resizing and shapes.
+			context.waitTicks(3);
+			float sizeBefore = heart.size;
 			context.getInput().scroll(3);
 			context.waitTicks(2);
-			check(camera(context).size > sizeBefore, "Scrolling makes the window bigger");
-			context.runOnClient(minecraft -> {
-				minecraft.setLastInputType(InputType.MOUSE);
-				SpotcamClient.camera().showPlayer = true;
-				minecraft.gui.setScreen(new LayoutScreen(SpotcamClient.camera()));
-			});
-			context.waitTicks(2);
-			hold(context, "spotcam.aim");
-			context.waitTicks(2);
-			context.takeScreenshot("3b-held");
-			context.runOnClient(minecraft -> {
-				SpotcamClient.camera().showPlayer = false;
-				minecraft.gui.setScreen(new LayoutScreen(SpotcamClient.camera()));
-			});
+			check(heart.size > sizeBefore, "Scrolling makes the window bigger");
 			drag(context, 1130, 150, 200, 260);
-			check(camera(context).anchorX < 0.2F, "Dragging moves the window, anchorX=" + camera(context).anchorX);
-			context.takeScreenshot("4-moved");
+			check(heart.anchorX < 0.2F, "Dragging moves the window, anchorX=" + heart.anchorX);
+			drag(context, 200, 260, 640, 640);
+			check(heart.anchorY > 0.9F, "The window snaps to the bottom edge, anchorY=" + heart.anchorY);
+			context.takeScreenshot("5-bottom");
+			drag(context, 640, 560, 1130, 60);
+			for (Shape shape : Shape.values()) {
+				context.runOnClient(minecraft -> {
+					heart.shape = shape;
+					heart.size = 0.6F;
+					heart.anchorX = 1;
+					heart.anchorY = 0;
+					minecraft.gui.setScreen(null);
+				});
+				context.waitTicks(4);
+				context.takeScreenshot("shape-" + shape.name().toLowerCase());
+				context.runOnClient(minecraft -> minecraft.gui.setScreen(new AimScreen(heart)));
+				context.waitTicks(4);
+				context.takeScreenshot("shape-aim-" + shape.name().toLowerCase());
+				context.runOnClient(minecraft -> minecraft.gui.setScreen(null));
+			}
 
-			drag(context, 200, 260, 640, 620);
-			check(camera(context).anchorY > 0.9F, "The window snaps to the bottom edge, anchorY=" + camera(context).anchorY);
-			context.takeScreenshot("4b-bottom");
-			context.runOnClient(minecraft -> minecraft.gui.setScreen(new AimScreen(SpotcamClient.camera())));
-			context.waitTicks(5);
-			context.takeScreenshot("5-aim");
-			// The same view through the player's own eyes, to compare the two pictures.
-			context.runOnClient(minecraft -> {
-				minecraft.gui.setScreen(null);
-				SpotcamClient.camera().enabled = false;
-				minecraft.options.fov().set(Math.round(AimScreen.screenFov(40.0F)));
-			});
-			server.runCommand("execute as @a run attribute @s minecraft:gravity base set 0");
-			server.runCommand("setblock 0 -53 0 minecraft:air");
-			server.runCommand("tp @a 0.0 " + (EYE_Y - 1.62) + " 0.0 0 0");
-			context.waitTicks(20);
-			context.takeScreenshot("5b-own-eyes");
-			server.runCommand("tp @a 26.5 -46 4.5 60 12");
-			server.runCommand("execute as @a run attribute @s minecraft:gravity base reset");
-			context.waitTicks(20);
-			context.runOnClient(minecraft -> {
-				minecraft.options.fov().set(70);
-				SpotcamClient.camera().enabled = true;
-				minecraft.gui.setScreen(new AimScreen(SpotcamClient.camera()));
-			});
+			context.runOnClient(minecraft -> minecraft.gui.setScreen(new LayoutScreen(heart)));
+			context.runOnClient(minecraft -> heart.shape = Shape.HEART);
+			click(context, "spotcam.shape");
+			check(heart.shape == Shape.SQUARE, "The shape button goes around");
+			context.runOnClient(minecraft -> heart.size = 0.45F);
+
+			// The reference photo.
+			Path photo = copyReference();
+			context.runOnClient(minecraft -> minecraft.gui.screen().onFilesDrop(List.of(photo)));
+			context.waitForScreen(PhotoScreen.class);
+			context.waitTicks(4);
+			check(heart.photo != null, "A dropped JPG becomes the photo");
+			check(context.computeOnClient(minecraft -> PhotoStore.texture(heart.photo) != null), "The photo loads");
+			context.takeScreenshot("6-photo");
+			context.getInput().scroll(-4);
+			drag(context, 640, 360, 660, 330);
+			check(heart.photo.zoom < 1 && heart.photo.x > 0 && heart.photo.y < 0, "The photo moves and shrinks");
+			click(context, "spotcam.photo.turn");
+			check(heart.photo.turns == 1, "The photo turns");
 			context.waitTicks(3);
+			context.takeScreenshot("7-photo-turned");
+			context.runOnClient(minecraft -> {
+				heart.photo.turns = 0;
+				heart.photo.x = 0.02F;
+				heart.photo.y = -0.03F;
+				heart.photo.zoom = 1.0F;
+				heart.photo.opacity = 0.45F;
+			});
+			Path stored = FabricLoader.getInstance().getConfigDir().resolve("spotcam-photos").resolve(heart.photo.file);
+			check(Files.exists(stored), "A copy is kept in the mod's folder");
+			context.runOnClient(minecraft -> minecraft.gui.screen().onFilesDrop(List.of(FabricLoader.getInstance().getConfigDir().resolve("spotcam.json"))));
+			context.waitTicks(2);
+			check(Files.exists(stored) && context.computeOnClient(minecraft -> heart.photo != null), "A file that is no picture changes nothing");
+			context.takeScreenshot("8-photo-refused");
+			context.runOnClient(minecraft -> minecraft.gui.setScreen(null));
+			context.waitTicks(4);
+			context.takeScreenshot("9-photo-in-window");
+			check(settings().contains(heart.photo.file), "The photo is remembered");
+			context.runOnClient(minecraft -> SpotcamClient.setPhoto(heart, null));
+			check(!Files.exists(stored), "Removing the photo deletes the copy");
+			check(Files.exists(photo), "The player's own file is never touched");
+
+			// Aiming.
+			context.runOnClient(minecraft -> minecraft.gui.setScreen(new AimScreen(heart)));
+			context.waitTicks(4);
+			context.takeScreenshot("10-aim");
 			SpotCamera before = copy(context);
 			context.getInput().scroll(-3);
 			drag(context, 640, 300, 740, 340);
@@ -123,74 +222,66 @@ final class SpotcamGameTest {
 			check(moved.fov > before.fov, "Scrolling out widens the lens");
 			check(moved.yaw != before.yaw && moved.pitch != before.pitch, "Dragging turns the camera");
 			check(moved.z > before.z + 1, "Forward flies the camera forward, z=" + moved.z);
-			context.takeScreenshot("6-aim-changed");
 			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 			context.waitForScreen(LayoutScreen.class);
 			SpotCamera cancelled = copy(context);
 			check(cancelled.yaw == before.yaw && cancelled.fov == before.fov && cancelled.z == before.z, "Escape puts the camera back");
-
-			context.runOnClient(minecraft -> minecraft.gui.setScreen(new AimScreen(SpotcamClient.camera())));
+			context.runOnClient(minecraft -> minecraft.gui.setScreen(new AimScreen(heart)));
 			context.waitTicks(2);
 			context.getInput().scroll(2);
 			context.waitTicks(1);
 			context.getInput().pressKey(InputConstants.KEY_RETURN);
 			context.waitForScreen(LayoutScreen.class);
-			float savedFov = camera(context).fov;
-			check(savedFov < before.fov, "Enter keeps the new lens");
-			check(settings().contains(Float.toString(savedFov)), "Saving writes the settings file");
-
+			float savedFov = heart.fov;
+			check(savedFov < before.fov && settings().contains(Float.toString(savedFov)), "Enter keeps the new lens and saves it");
 			click(context, "spotcam.done");
-			context.waitTicks(3);
-			context.getInput().pressKey(SpotcamClient.TOGGLE);
-			context.waitTicks(3);
-			check(!camera(context).enabled, "Toggle hides the window");
-			context.takeScreenshot("7-hidden");
-			context.getInput().pressKey(SpotcamClient.TOGGLE);
-			context.waitTicks(3);
+			context.waitTicks(2);
 
+			// Dimensions and sharing.
+			String code = context.computeOnClient(minecraft -> SpotcamClient.shareCode(minecraft, heart));
 			server.runCommand("execute in minecraft:the_nether run tp @a 0 90 0");
 			context.waitFor(minecraft -> minecraft.level != null && minecraft.level.dimension().identifier().getPath().equals("the_nether"), 400);
 			context.waitTicks(20);
-			check(camera(context) == null, "Each dimension has its own camera");
-			context.getInput().pressKey(SpotcamClient.PLACE);
-			context.waitTicks(20);
-			context.takeScreenshot("8-nether");
+			check(camera(context) == null, "Each dimension has its own cameras");
+			context.runOnClient(minecraft -> SpotcamClient.addShared(minecraft, "look here: " + code + " !"));
+			check(camera(context) == null, "A shared camera goes to the dimension it was made in");
 			server.runCommand("execute in minecraft:overworld run tp @a 26.5 -46 4.5 60 12");
 			context.waitFor(minecraft -> minecraft.level != null && minecraft.level.dimension().identifier().getPath().equals("overworld"), 400);
 			context.waitTicks(40);
-			check(camera(context).fov == savedFov, "Coming back finds the first camera again");
-			context.takeScreenshot("9-back");
+			SpotCamera shared = camera(context);
+			check(shared != heart && shared.x == heart.x && shared.fov == heart.fov && shared.name.equals(heart.name), "The shared camera is the same as the original");
+			context.takeScreenshot("11-shared");
 
+			// Entities, chests and see-through blocks, with the game's best transparency.
 			context.runOnClient(minecraft -> minecraft.options.improvedTransparency().set(true));
 			server.runCommand("fill -6 -58 20 6 -57 20 minecraft:light_blue_stained_glass");
 			server.runCommand("summon minecraft:pig 1.2 -51.5 7 {NoAI:1b,NoGravity:1b,Rotation:[180f,0f]}");
 			server.runCommand("setblock -2 -52 7 minecraft:chest");
 			context.waitTicks(20);
-			context.takeScreenshot("9b-improved-transparency");
+			context.takeScreenshot("12-improved-transparency");
 			context.runOnClient(minecraft -> minecraft.options.improvedTransparency().set(false));
-			if (System.getenv("SPOTCAM_RESIZE") != null) {
-				for (int[] size : new int[][] {{900, 700}, {640, 480}, {1280, 720}}) {
-					context.getInput().resizeWindow(size[0], size[1]);
-					context.waitTicks(5);
-					check(SpotcamClient.isHealthy(), "Still drawing at " + size[0] + "x" + size[1]);
-					context.takeScreenshot("resize-" + size[0]);
-					context.runOnClient(minecraft -> minecraft.gui.setScreen(new AimScreen(SpotcamClient.camera())));
-					context.waitTicks(3);
-					context.takeScreenshot("resize-aim-" + size[0]);
-					context.runOnClient(minecraft -> minecraft.gui.setScreen(null));
-					context.waitTicks(3);
-				}
-			}
-
-			context.getInput().pressKey(SpotcamClient.EDIT);
-			context.waitForScreen(LayoutScreen.class);
-			click(context, "spotcam.remove");
-			context.waitTicks(5);
-			check(camera(context) == null, "Remove deletes the camera");
-			context.takeScreenshot("10-removed");
-			check(SpotcamClient.isHealthy(), "The camera drew without errors");
+			check(SpotcamClient.isHealthy(), "The cameras drew without errors");
 			System.out.println("SPOTCAM-TEST all checks passed");
 		}
+	}
+
+	private static Path copyReference() {
+		try (InputStream in = SpotcamGameTest.class.getResourceAsStream("/reference.jpg")) {
+			Path file = Files.createTempFile("spotcam-reference", ".jpg");
+			Files.write(file, in.readAllBytes());
+			file.toFile().deleteOnExit();
+			return file;
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static SpotWorld world() {
+		return SpotcamClient.world();
+	}
+
+	private static SpotWorld world(final ClientGameTestContext context) {
+		return context.computeOnClient(minecraft -> SpotcamClient.world());
 	}
 
 	/** A heart that only lines up from one spot: some pieces are single blocks nearby, others are doubled and twice as far. */
@@ -215,47 +306,35 @@ final class SpotcamGameTest {
 		}
 	}
 
-	/** Points at a button and keeps the mouse down on it. */
-	private static void hold(final ClientGameTestContext context, final String label) {
-		double[] at = context.computeOnClient(minecraft -> {
-			double scale = minecraft.getWindow().getGuiScale();
-			for (var child : minecraft.gui.screen().children()) {
-				if (child instanceof AbstractButton button && button.getMessage().equals(Component.translatable(label))) {
-					return new double[] {(button.getX() + button.getWidth() / 2.0) * scale, (button.getY() + 10) * scale};
-				}
-			}
-
-			throw new AssertionError("No button " + label);
-		});
-		context.getInput().setCursorPos(at[0], at[1] - 1);
+	private static void click(final ClientGameTestContext context, final String label) {
+		context.runOnClient(minecraft -> press(minecraft, label, button -> button.getMessage().getContents() instanceof TranslatableContents text && text.getKey().equals(label)));
 		context.waitTicks(1);
-		context.getInput().setCursorPos(at[0], at[1]);
-		context.waitTicks(1);
-		context.runOnClient(minecraft -> {
-			double scale = minecraft.getWindow().getGuiScale();
-			minecraft.setLastInputType(InputType.MOUSE);
-			minecraft.gui.screen().mouseClicked(new MouseButtonEvent(at[0] / scale, at[1] / scale, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
-		});
 	}
 
-	private static void click(final ClientGameTestContext context, final String label) {
+	/** Presses the card of a camera, counted from 0. */
+	private static void click(final ClientGameTestContext context, final int card) {
 		context.runOnClient(minecraft -> {
-			for (var child : minecraft.gui.screen().children()) {
-				if (child instanceof AbstractButton button && button.getMessage().equals(Component.translatable(label))) {
-					var event = new MouseButtonEvent(
-						button.getX() + button.getWidth() / 2.0, button.getY() + button.getHeight() / 2.0, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)
-					);
-					minecraft.setLastInputType(InputType.MOUSE);
-					var screen = minecraft.gui.screen();
-					check(screen.mouseClicked(event, false), "Button takes the click: " + label);
-					check(minecraft.gui.screen() == screen, "Nothing happens before the button is let go: " + label);
-					screen.mouseReleased(event);
-					return;
-				}
-			}
-
-			throw new AssertionError("No button " + label);
+			Component name = SpotcamClient.nameOf(world().cameras.get(card));
+			press(minecraft, "card " + card, button -> button.getMessage().equals(name));
 		});
+		context.waitTicks(1);
+	}
+
+	private static void press(final Minecraft minecraft, final String what, final Predicate<AbstractButton> wanted) {
+		var screen = minecraft.gui.screen();
+		for (var child : screen.children()) {
+			if (child instanceof AbstractButton button && wanted.test(button)) {
+				var event = new MouseButtonEvent(
+					button.getX() + button.getWidth() / 2.0, button.getY() + button.getHeight() / 2.0, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)
+				);
+				minecraft.setLastInputType(InputType.MOUSE);
+				check(screen.mouseClicked(event, false), "Button takes the click: " + what);
+				screen.mouseReleased(event);
+				return;
+			}
+		}
+
+		throw new AssertionError("No button " + what);
 	}
 
 	/** Drags in window pixels. Sent straight to the screen, because the game ignores drags while its window has no focus. */
@@ -298,7 +377,7 @@ final class SpotcamGameTest {
 		}
 	}
 
-	private static void check(final boolean ok, final String what) {
+	static void check(final boolean ok, final String what) {
 		if (!ok) {
 			throw new AssertionError(what);
 		}

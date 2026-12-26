@@ -64,6 +64,7 @@ public final class SpotView implements AutoCloseable {
 	private final List<SectionRenderDispatcher.RenderSection> savedNearby = new ArrayList<>();
 	private final RenderTarget target;
 	private boolean hasImage;
+	private boolean fullScreen;
 
 	public SpotView(final Minecraft minecraft, final int width, final int height) {
 		this.minecraft = minecraft;
@@ -83,16 +84,16 @@ public final class SpotView implements AutoCloseable {
 		return this.hasImage ? this.target.getColorTextureView() : null;
 	}
 
-	/** True when the picture is the full-screen one used for aiming, false for the square window. */
-	public boolean isWide() {
-		return this.target.width != this.target.height;
+	/** True when the picture was made for the whole screen, false when it was made for the window. */
+	public boolean isFullScreen() {
+		return this.fullScreen;
 	}
 
 	public void tick(final ClientLevel level, final SpotCamera spot) {
 		this.camera.attributeProbe().tick(level, spot.pos());
 	}
 
-	public void render(final SpotCamera spot, final int width, final int height, final float fov, final DeltaTracker deltaTracker) {
+	public void render(final SpotCamera spot, final int width, final int height, final float fov, final boolean fullScreen, final DeltaTracker deltaTracker) {
 		ClientLevel level = this.minecraft.level;
 		LevelRenderer levelRenderer = this.minecraft.levelRenderer;
 		if (level == null || this.minecraft.player == null || active != null) {
@@ -128,6 +129,7 @@ public final class SpotView implements AutoCloseable {
 			this.extract(level, state, levelRenderer, spot, deltaTracker, sodium);
 			this.draw(state, levelRenderer, width, height);
 			this.hasImage = true;
+			this.fullScreen = fullScreen;
 		} finally {
 			if (sodium) {
 				SodiumCompat.end();

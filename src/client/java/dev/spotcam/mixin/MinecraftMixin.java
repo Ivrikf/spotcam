@@ -14,6 +14,6 @@ public class MinecraftMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render()V", shift = At.Shift.AFTER)
 	)
 	private void spotcam$renderSpot(final CallbackInfo ci) {
-		SpotcamClient.renderSpot((Minecraft)(Object)this);
+		SpotcamClient.renderSpots((Minecraft)(Object)this);
 	}
 }

@@ -12,25 +12,32 @@ It is made for perspective builds, which only look right from one exact spot. Fr
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for your game version in the `mods` folder.
-3. Put `spotcam-0.3.0.jar` from the [Releases page](../../releases/latest) in the same folder.
+3. Put `spotcam-0.4.0.jar` from the [Releases page](../../releases/latest) in the same folder.
 
 ## Use
 
 | Key | What it does |
 |---|---|
-| N | Lock the camera where you stand, looking where you look |
-| B | Edit the camera and its window |
-| V | Show or hide the window |
+| N | Lock a new camera where you stand, looking where you look |
+| B | Edit your cameras and their windows |
+| V | Show or hide the windows |
+| K | Switch to the next camera |
 
-You can change the keys in Options > Controls. Every world and dimension remembers its own camera.
+You can change the keys in Options > Controls. Every world and dimension remembers its own cameras, up to 6 in each.
 
-**Edit.** Drag the window to move it. Drag a corner or scroll to resize it. You can also bring the camera to you, hide yourself from the picture, or remove the camera.
+**Edit.** Pick a camera from the row of small pictures and give it a name. Drag its window to move it. Drag a corner or scroll to resize it. The small buttons change the window's shape (square, portrait, wide, circle, heart), bring the camera to you, hide you from the picture, and pin the window so it stays open next to other cameras. Up to 3 windows can be open at once.
 
-![The edit screen, with a row of colourful pixel buttons](docs/edit.png)
+![The edit screen, with a row of cameras and colourful pixel buttons](docs/edit.png)
+
+**Photo.** Drag a PNG or JPG into the game and it lies over the picture like tracing paper. Move it, resize it, turn it and set how strong it is. The mod keeps a small copy on your computer and never sends it anywhere.
+
+![A drawing of a heart laid see-through over the blocks](docs/photo.png)
 
 **Aim.** Drag to look, scroll to zoom, and use the movement keys to fly the camera. What is inside the frame is exactly what the window will show. Enter saves, Esc puts the camera back.
 
 ![The aim screen, with the picture inside viewfinder corners](docs/aim.png)
+
+**Share.** Copy a short code and send it to a friend who has the mod. They copy it and press the paste button, and get a camera in the same spot with the same view. The code tells where the camera is, so think before you post it on a survival server. Photos are not part of it.
 
 ## Good to know
 

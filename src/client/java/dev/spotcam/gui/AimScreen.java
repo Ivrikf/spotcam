@@ -1,9 +1,8 @@
 package dev.spotcam.gui;
 
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.spotcam.SpotCamera;
 import dev.spotcam.SpotcamClient;
-import dev.spotcam.render.SpotView;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -15,16 +14,12 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
-/** Looks through the camera at full size. What is inside the frame is exactly what the window will show. */
-public final class AimScreen extends SpotScreen {
-	/** Share of the screen height taken by the frame. The rest is context around the picture. */
-	private static final float FRAME_SHARE = 0.86F;
+/** Turns, moves and zooms a camera while looking through it. */
+public final class AimScreen extends FramedScreen {
 	private static final double MOVE_PER_SECOND = 6.0;
-	private static final int MIN_SIDE = 70;
 	private final double startX, startY, startZ;
 	private final float startYaw, startPitch, startFov;
 	private final Set<KeyMapping> held = new HashSet<>();
-	private boolean dragging;
 	private boolean saved;
 	private long lastFrame;
 
@@ -38,11 +33,6 @@ public final class AimScreen extends SpotScreen {
 		this.startFov = camera.fov;
 	}
 
-	/** The full screen sees wider than the window by just enough to make the frame match it. */
-	public static float screenFov(final float windowFov) {
-		return (float)Math.toDegrees(2.0 * Math.atan(Math.tan(Math.toRadians(windowFov) / 2.0) / FRAME_SHARE));
-	}
-
 	@Override
 	protected Component hint() {
 		return Component.translatable("spotcam.aim.hint");
@@ -53,23 +43,11 @@ public final class AimScreen extends SpotScreen {
 		this.held.clear();
 		CandyButton cancel = new CandyButton(Component.translatable("spotcam.cancel"), CandyButton.Color.LAVENDER, "cross", this::onClose);
 		CandyButton save = new CandyButton(Component.translatable("spotcam.save"), CandyButton.Color.GREEN, "check", this::saveAndClose);
-		int room = this.sideRoom();
-		if (room >= Math.max(MIN_SIDE, Math.max(cancel.getWidth(), save.getWidth()))) {
-			// Beside the picture, so nothing covers what is being framed.
-			this.removeBar();
-			int y = this.height - SpotHud.MARGIN - CandyButton.HEIGHT;
-			cancel.setPosition(SpotHud.MARGIN, y);
-			save.setPosition(this.width - SpotHud.MARGIN - save.getWidth(), y);
-			this.addRenderableWidget(cancel);
-			this.addRenderableWidget(save);
-		} else {
-			this.layoutBar(List.of(cancel, save), false);
-		}
-	}
-
-	/** Free width on each side of the frame. */
-	private int sideRoom() {
-		return (this.width - Math.round(this.height * FRAME_SHARE)) / 2 - 2 * SpotHud.MARGIN;
+		int y = this.height - SpotHud.MARGIN - CandyButton.HEIGHT;
+		cancel.setPosition(SpotHud.MARGIN, y);
+		save.setPosition(this.width - SpotHud.MARGIN - save.getWidth(), y);
+		this.addRenderableWidget(cancel);
+		this.addRenderableWidget(save);
 	}
 
 	@Override
@@ -96,57 +74,18 @@ public final class AimScreen extends SpotScreen {
 	}
 
 	@Override
-	public void extractRenderState(final GuiGraphicsExtractor graphics) {
-		SpotView view = SpotcamClient.view();
-		GpuTextureView image = view == null ? null : view.image();
-		if (image == null || !view.isWide()) {
-			graphics.fill(0, 0, this.width, this.height, Look.NIGHT);
-		} else {
-			Look.picture(graphics, image, 0, 0, this.width, this.height);
-		}
-
-		int size = Math.round(this.height * FRAME_SHARE);
-		int x = (this.width - size) / 2;
-		int y = (this.height - size) / 2;
-		graphics.nextStratum();
-		graphics.fill(0, 0, this.width, y, Look.SHADE);
-		graphics.fill(0, y + size, this.width, this.height, Look.SHADE);
-		graphics.fill(0, y, x, y + size, Look.SHADE);
-		graphics.fill(x + size, y, this.width, y + size, Look.SHADE);
+	protected void extractOverlay(final GuiGraphicsExtractor graphics, final SpotHud.Frame frame) {
 		// Thirds, the way a draughtsman squares up a drawing.
 		for (int i = 1; i < 3; i++) {
-			graphics.fill(x + size * i / 3, y, x + size * i / 3 + 1, y + size, Look.GRID);
-			graphics.fill(x, y + size * i / 3, x + size, y + size * i / 3 + 1, Look.GRID);
+			int x = frame.x() + frame.width() * i / 3;
+			int y = frame.y() + frame.height() * i / 3;
+			graphics.fill(x, frame.y(), x + 1, frame.y() + frame.height(), Look.GRID);
+			graphics.fill(frame.x(), y, frame.x() + frame.width(), y + 1, Look.GRID);
 		}
 
-		Look.corners(graphics, x, y, size, this.dragging);
 		Component zoom = Component.translatable("spotcam.aim.fov", Math.round(this.camera.fov));
-		int zoomWidth = this.font.width(zoom) + 16;
-		Look.note(graphics, this.font, zoom, this.width - SpotHud.MARGIN - zoomWidth, SpotHud.MARGIN, zoomWidth);
-		if (!this.dragging) {
-			graphics.nextStratum();
-			if (this.hasBar()) {
-				this.drawBar(graphics);
-			} else {
-				this.drawSideHint(graphics);
-			}
-
-			super.extractRenderState(graphics);
-		}
-	}
-
-	private void drawSideHint(final GuiGraphicsExtractor graphics) {
-		Look.note(graphics, this.font, this.hint(), SpotHud.MARGIN, SpotHud.MARGIN, this.sideRoom());
-	}
-
-	@Override
-	public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
-		if (super.mouseClicked(event, doubleClick) || this.overBar(event.x(), event.y())) {
-			return true;
-		}
-
-		this.dragging = event.isLeftMouse();
-		return this.dragging;
+		int width = this.font.width(zoom) + 17;
+		Look.note(graphics, this.font, zoom, this.width - SpotHud.MARGIN - width, this.sideRoom() > 0 ? SpotHud.MARGIN : 3, width);
 	}
 
 	@Override
@@ -156,20 +95,10 @@ public final class AimScreen extends SpotScreen {
 		}
 
 		// The world follows the pointer: a drag across the screen turns by what the screen shows.
-		float degreesPerUnit = screenFov(this.camera.fov) / this.height;
+		float degreesPerUnit = this.screenFov() / this.height;
 		this.camera.yaw = Mth.wrapDegrees(this.camera.yaw - (float)dx * degreesPerUnit);
 		this.camera.pitch = Math.clamp(this.camera.pitch - (float)dy * degreesPerUnit, -90.0F, 90.0F);
 		return true;
-	}
-
-	@Override
-	public boolean mouseReleased(final MouseButtonEvent event) {
-		if (this.dragging) {
-			this.dragging = false;
-			return true;
-		}
-
-		return super.mouseReleased(event);
 	}
 
 	@Override
@@ -180,7 +109,7 @@ public final class AimScreen extends SpotScreen {
 
 	@Override
 	public boolean keyPressed(final KeyEvent event) {
-		if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN) {
+		if (event.key() == InputConstants.KEY_RETURN) {
 			this.saveAndClose();
 			return true;
 		}
@@ -206,11 +135,6 @@ public final class AimScreen extends SpotScreen {
 		this.saved = true;
 		SpotcamClient.save();
 		this.onClose();
-	}
-
-	@Override
-	public void onClose() {
-		this.minecraft.gui.setScreen(new LayoutScreen(this.camera));
 	}
 
 	@Override

@@ -1,5 +1,6 @@
 package dev.spotcam.test;
 
+import dev.spotcam.SpotWorld;
 import dev.spotcam.SpotcamClient;
 import java.util.Arrays;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -23,20 +24,26 @@ final class SpotcamBenchmark {
 			world.getServer().runCommand("gamemode creative @a");
 			world.getServer().runCommand("time set noon");
 			context.waitTicks(400);
-			context.getInput().pressKey(SpotcamClient.PLACE);
+			for (int i = 0; i < 3; i++) {
+				context.getInput().pressKey(SpotcamClient.PLACE);
+				context.waitTicks(2);
+			}
+
 			context.waitTicks(40);
 			context.takeScreenshot("bench-view");
 			for (int round = 0; round < 3; round++) {
-				for (boolean on : new boolean[] {false, true}) {
-					double[] result = context.computeOnClient(minecraft -> measure(minecraft, on));
-					System.out.printf("SPOTCAM-BENCH window=%s median=%.2fms p99=%.2fms fps=%.0f%n", on ? "on " : "off", result[0], result[1], 1000.0 / result[2]);
+				for (int windows : new int[] {0, 1, 3}) {
+					double[] result = context.computeOnClient(minecraft -> measure(minecraft, windows));
+					System.out.printf("SPOTCAM-BENCH windows=%d median=%.2fms p99=%.2fms fps=%.0f%n", windows, result[0], result[1], 1000.0 / result[2]);
 				}
 			}
 		}
 	}
 
-	private static double[] measure(final Minecraft minecraft, final boolean on) {
-		SpotcamClient.camera().enabled = on;
+	private static double[] measure(final Minecraft minecraft, final int windows) {
+		SpotWorld world = SpotcamClient.world();
+		world.visible = windows > 0;
+		world.cameras.forEach(camera -> camera.pinned = windows == 3);
 		for (int i = 0; i < 40; i++) {
 			minecraft.renderFrame(true);
 		}

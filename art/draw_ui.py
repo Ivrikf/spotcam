@@ -189,6 +189,17 @@ ICONS = {
     "eye": ".........|..#####..|.#######.|##..#..##|#..###..#|##..#..##|.#######.|..#####..|.........",
     "eye_off": ".........|.........|#.......#|##.....##|.#######.|..#.#.#..|.#..#..#.|.........|.........",
     "trash": "...###...|#########|.........|.#######.|.#.#.#.#.|.#.#.#.#.|.#.#.#.#.|.#######.|..#####..",
+    "photo": "#########|#.......#|#.##....#|#.##..#.#|#....##.#|#.#.####.|#######.#|#########|.........",
+    "plus": ".........|...###...|...###...|.#######.|.#######.|.#######.|...###...|...###...|.........",
+    "paste": "..#####..|###...###|#..###..#|#.......#|#.#####.#|#.......#|#.###...#|#.......#|#########",
+    "share": ".......##|.....####|...##..##|.##......|##.......|.##......|...##..##|.....####|.......##",
+    "pin": "...####..|....##...|....##...|...####..|..######.|.########|....##...|....#....|...#.....",
+    "turn": "...####.#|..#....##|.#....###|.#.......|.#.......|.#......#|..#....#.|...####..|.........",
+    "shape_square": "#########|#########|##.....##|##.....##|##.....##|##.....##|##.....##|#########|#########",
+    "shape_portrait": ".#######.|.#######.|.##...##.|.##...##.|.##...##.|.##...##.|.##...##.|.#######.|.#######.",
+    "shape_wide": ".........|#########|#########|##.....##|##.....##|##.....##|#########|#########|.........",
+    "shape_round": "...###...|.#######.|.##...##.|##.....##|##.....##|##.....##|.##...##.|.#######.|...###...",
+    "shape_heart": ".........|.###.###.|##.###.##|##..#..##|##.....##|.##...##.|..##.##..|...###...|....#....",
     "check": ".........|.......##|......###|.....###.|##..###..|######...|.####....|..##.....|.........",
     "cross": ".........|##.....##|.##...##.|..##.##..|...###...|..##.##..|.##...##.|##.....##|.........",
 }
@@ -206,6 +217,32 @@ def icons():
         c.save("icon_" + name)
 
 
+def card(name, ramp):
+    lip, mid, light, sheen = ramp
+    n = 30
+    c = Canvas(n, n)
+    for y in range(n):
+        for x in range(n):
+            d = min(x, y, n - 1 - x, n - 1 - y)
+            if d > 2 or (x, y) in ((0, 0), (n - 1, 0), (0, n - 1), (n - 1, n - 1)):
+                if d > 2:
+                    c.set(x, y, "28254d")
+                continue
+            c.set(x, y, OUTLINE if d != 1 else sheen if y == 1 else lip if y == n - 2 else light)
+    c.save(name)
+
+
+def track(name, colors):
+    top, mid, low = colors
+    w, h = 16, 7
+    c = Canvas(w, h)
+    body = shape(w, h, (2, 1))
+    rim = edge(body)
+    for x, y in body:
+        c.set(x, y, OUTLINE if (x, y) in rim else top if y == 1 else low if y == h - 2 else mid)
+    c.save(name, (4, 3, 4, 3))
+
+
 for color, ramp in RAMPS.items():
     for state in ("normal", "hover", "pressed"):
         button(color, ramp, state)
@@ -215,5 +252,17 @@ frame("frame_active", RAMPS["orange"])
 knob("knob", RAMPS["orange"])
 corners("corner", RAMPS["lavender"])
 corners("corner_active", RAMPS["orange"])
+card("card", RAMPS["lavender"])
+card("card_hover", ("857fb4", "aca8d1", "d6d4ee", "ffffff"))
+card("card_active", RAMPS["orange"])
+track("track", ("221f42", "28254d", "4d4672"))
+track("track_fill", (RAMPS["orange"][2], RAMPS["orange"][1], RAMPS["orange"][0]))
+for name, line in (("field", "4d4672"), ("field_active", RAMPS["orange"][2])):
+    c = Canvas(16, 18)
+    body = shape(16, 18, (2, 1))
+    rim = edge(body)
+    for x, y in body:
+        c.set(x, y, line if (x, y) in rim else "221f42" if y > 1 else OUTLINE)
+    c.save(name, (4, 4, 4, 4))
 icons()
 print(len(os.listdir(OUT)), "files in", os.path.normpath(OUT).split("Spotcam")[-1])

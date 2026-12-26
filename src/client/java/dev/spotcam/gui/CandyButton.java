@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -35,10 +36,23 @@ final class CandyButton extends AbstractButton {
 	private final Color color;
 	private final String icon;
 	private final Runnable action;
+	private final boolean iconOnly;
 	private boolean held;
 
 	CandyButton(final Component label, final Color color, final String icon, final Runnable action) {
-		super(0, 0, 2 * PADDING + ICON + GAP + Minecraft.getInstance().font.width(label), HEIGHT, label);
+		this(label, color, icon, false, action);
+	}
+
+	/** A small button without words. Its label shows up when the mouse rests on it. */
+	static CandyButton icon(final Component label, final Color color, final String icon, final Runnable action) {
+		CandyButton button = new CandyButton(label, color, icon, true, action);
+		button.setTooltip(Tooltip.create(label));
+		return button;
+	}
+
+	private CandyButton(final Component label, final Color color, final String icon, final boolean iconOnly, final Runnable action) {
+		super(0, 0, 2 * PADDING + ICON + (iconOnly ? 0 : GAP + Minecraft.getInstance().font.width(label)), HEIGHT, label);
+		this.iconOnly = iconOnly;
 		this.color = color;
 		this.icon = icon;
 		this.action = action;
@@ -73,6 +87,10 @@ final class CandyButton extends AbstractButton {
 		int y = this.getY() + 4 + (pressed ? 2 : 0);
 		Look.icon(graphics, this.icon, x + 1, y + 1, this.color.shadow);
 		Look.icon(graphics, this.icon, x, y, Look.WHITE);
+		if (this.iconOnly) {
+			return;
+		}
+
 		Font font = Minecraft.getInstance().font;
 		int textX = x + ICON + GAP;
 		graphics.text(font, this.getMessage(), textX + 1, y + 1, this.color.shadow, false);
