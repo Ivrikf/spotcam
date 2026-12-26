@@ -64,11 +64,10 @@ public final class SpotView implements AutoCloseable {
 	private final List<SectionRenderDispatcher.RenderSection> savedNearby = new ArrayList<>();
 	private final RenderTarget target;
 	private boolean hasImage;
-	private long lastCostNanos;
 
-	public SpotView(final Minecraft minecraft, final int size) {
+	public SpotView(final Minecraft minecraft, final int width, final int height) {
 		this.minecraft = minecraft;
-		this.target = new TextureTarget("spotcam", size, size, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+		this.target = new TextureTarget("spotcam", width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
 	}
 
 	/** True only while the locked camera's picture is being drawn. */
@@ -84,16 +83,16 @@ public final class SpotView implements AutoCloseable {
 		return this.hasImage ? this.target.getColorTextureView() : null;
 	}
 
-	/** CPU time the last pass took. */
-	public long lastCostNanos() {
-		return this.lastCostNanos;
+	/** True when the picture is the full-screen one used for aiming, false for the square window. */
+	public boolean isWide() {
+		return this.target.width != this.target.height;
 	}
 
 	public void tick(final ClientLevel level, final SpotCamera spot) {
 		this.camera.attributeProbe().tick(level, spot.pos());
 	}
 
-	public void render(final SpotCamera spot, final int size, final DeltaTracker deltaTracker) {
+	public void render(final SpotCamera spot, final int width, final int height, final float fov, final DeltaTracker deltaTracker) {
 		ClientLevel level = this.minecraft.level;
 		LevelRenderer levelRenderer = this.minecraft.levelRenderer;
 		if (level == null || this.minecraft.player == null || active != null) {
@@ -105,10 +104,9 @@ public final class SpotView implements AutoCloseable {
 			return;
 		}
 
-		long start = System.nanoTime();
-		if (this.target.width != size) {
+		if (this.target.width != width || this.target.height != height) {
 			this.resourcePool.clear();
-			this.target.resize(size, size);
+			this.target.resize(width, height);
 		}
 
 		LevelRenderState state = this.minecraft.gameRenderer.gameRenderState().levelRenderState;
@@ -118,7 +116,7 @@ public final class SpotView implements AutoCloseable {
 		RenderSystem.backupProjectionMatrix();
 
 		try {
-			this.setupCamera(level, spot, size, deltaTracker);
+			this.setupCamera(level, spot, width, height, fov, deltaTracker);
 			state.reset();
 			state.cameraRenderState = this.cameraState;
 			if (sodium) {
@@ -128,7 +126,7 @@ public final class SpotView implements AutoCloseable {
 			}
 
 			this.extract(level, state, levelRenderer, spot, deltaTracker, sodium);
-			this.draw(state, levelRenderer, size);
+			this.draw(state, levelRenderer, width, height);
 			this.hasImage = true;
 		} finally {
 			if (sodium) {
@@ -148,22 +146,23 @@ public final class SpotView implements AutoCloseable {
 			this.fogRenderer.endFrame();
 			this.resourcePool.endFrame();
 			active = null;
-			this.lastCostNanos = System.nanoTime() - start;
 		}
 	}
 
-	private void setupCamera(final ClientLevel level, final SpotCamera spot, final int size, final DeltaTracker deltaTracker) {
+	private void setupCamera(
+		final ClientLevel level, final SpotCamera spot, final int width, final int height, final float fov, final DeltaTracker deltaTracker
+	) {
 		CameraAccessor access = (CameraAccessor)this.camera;
 		float depthFar = Math.max(this.minecraft.options.getEffectiveRenderDistance() * 64.0F, 512.0F);
 		this.camera.setLevel(level);
 		this.camera.setEntity(this.minecraft.player);
 		access.spotcam$setPosition(spot.pos());
 		access.spotcam$setRotation(spot.yaw, spot.pitch);
-		access.spotcam$setFov(spot.fov);
+		access.spotcam$setFov(fov);
 		access.spotcam$setFogType(FogType.NONE);
 		access.spotcam$setDetached(true);
 		access.spotcam$setInitialized(true);
-		this.projection.setupPerspective(NEAR, depthFar, spot.fov, size, size);
+		this.projection.setupPerspective(NEAR, depthFar, fov, width, height);
 
 		CameraRenderState out = this.cameraState;
 		out.pos = this.camera.position();
@@ -178,12 +177,12 @@ public final class SpotView implements AutoCloseable {
 		out.orientation.set(this.camera.rotation());
 		out.cameraEntityPartialTicks = this.camera.getCameraEntityPartialTicks(deltaTracker);
 		out.depthFar = depthFar;
-		out.hudFov = spot.fov;
+		out.hudFov = fov;
 		out.fogType = FogType.NONE;
 		this.projection.getMatrix(out.projectionMatrix);
 		this.camera.getViewRotationMatrix(out.viewRotationMatrix);
 		Frustum frustum = new Frustum(
-			out.viewRotationMatrix, new Matrix4f().perspective(spot.fov * (float)(Math.PI / 180.0), 1.0F, NEAR, depthFar, false)
+			out.viewRotationMatrix, new Matrix4f().perspective(fov * (float)(Math.PI / 180.0), (float)width / height, NEAR, depthFar, false)
 		);
 		frustum.prepare(out.pos.x, out.pos.y, out.pos.z);
 		out.cullFrustum.set(frustum);
@@ -286,9 +285,9 @@ public final class SpotView implements AutoCloseable {
 		}
 	}
 
-	private void draw(final LevelRenderState state, final LevelRenderer levelRenderer, final int size) {
+	private void draw(final LevelRenderState state, final LevelRenderer levelRenderer, final int width, final int height) {
 		var options = this.minecraft.gameRenderer.gameRenderState().optionsRenderState;
-		this.globals.update(size, size, options.glintStrength, state.gameTime, state.worldPartialTicks, 0, this.cameraState.pos, false);
+		this.globals.update(width, height, options.glintStrength, state.gameTime, state.worldPartialTicks, 0, this.cameraState.pos, false);
 		RenderSystem.setProjectionMatrix(this.projectionBuffer.getBuffer(this.cameraState.projectionMatrix), ProjectionType.PERSPECTIVE);
 		if (SodiumCompat.isActive()) {
 			SodiumCompat.setProjection(this.cameraState.projectionMatrix);

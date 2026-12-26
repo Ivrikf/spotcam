@@ -1,7 +1,5 @@
 package dev.spotcam.gui;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.spotcam.SpotCamera;
 import dev.spotcam.SpotcamClient;
@@ -12,43 +10,47 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** The live window on the game screen. */
 public final class SpotHud implements HudElement {
-	private static final int MARGIN = 6;
+	static final int MARGIN = 6;
+
+	/** Where the window sits, in GUI units. */
+	record Frame(int x, int y, int size) {
+		boolean contains(final double px, final double py) {
+			return px >= this.x && px < this.x + this.size && py >= this.y && py < this.y + this.size;
+		}
+	}
 
 	/** The window's side in real screen pixels, so the picture is never scaled. */
 	public static int pixelSize(final Minecraft minecraft, final SpotCamera camera) {
-		int scale = Math.max(1, (int)minecraft.getWindow().getGuiScale());
-		return Math.max(32, guiSize(minecraft.getWindow().getGuiScaledHeight(), camera) * scale);
+		var window = minecraft.getWindow();
+		return frame(window.getGuiScaledWidth(), window.getGuiScaledHeight(), camera).size * Math.max(1, window.getGuiScale());
 	}
 
-	public static int guiSize(final int screenHeight, final SpotCamera camera) {
-		return Math.max(32, Math.round((screenHeight - 2 * MARGIN) * camera.size));
-	}
-
-	public static int guiX(final int screenWidth, final int size, final SpotCamera camera) {
-		return MARGIN + Math.round((screenWidth - 2 * MARGIN - size) * camera.anchorX);
-	}
-
-	public static int guiY(final int screenHeight, final int size, final SpotCamera camera) {
-		return MARGIN + Math.round((screenHeight - 2 * MARGIN - size) * camera.anchorY);
+	static Frame frame(final int screenWidth, final int screenHeight, final SpotCamera camera) {
+		int room = Math.min(screenWidth, screenHeight) - 2 * MARGIN;
+		int size = Math.max(24, Math.round(room * camera.size));
+		return new Frame(
+			MARGIN + Math.round((screenWidth - 2 * MARGIN - size) * camera.anchorX), MARGIN + Math.round((screenHeight - 2 * MARGIN - size) * camera.anchorY), size
+		);
 	}
 
 	@Override
 	public void extractRenderState(final GuiGraphicsExtractor graphics) {
-		SpotCamera camera = SpotcamClient.camera();
+		// The mod's own screens draw the picture themselves.
+		if (!(Minecraft.getInstance().gui.screen() instanceof SpotScreen)) {
+			SpotCamera camera = SpotcamClient.camera();
+			if (camera != null && camera.enabled) {
+				drawWindow(graphics, frame(graphics.guiWidth(), graphics.guiHeight(), camera));
+			}
+		}
+	}
+
+	static void drawWindow(final GuiGraphicsExtractor graphics, final Frame frame) {
 		SpotView view = SpotcamClient.view();
-		if (camera == null || view == null || !camera.enabled) {
-			return;
+		// Right after aiming, the last picture is still the full-screen one. It is replaced within a frame.
+		GpuTextureView image = view == null || view.isWide() ? null : view.image();
+		if (image != null) {
+			graphics.fill(frame.x - 1, frame.y - 1, frame.x + frame.size + 1, frame.y + frame.size + 1, Look.CHALK);
+			Look.picture(graphics, image, frame.x, frame.y, frame.size, frame.size);
 		}
-
-		GpuTextureView image = view.image();
-		if (image == null) {
-			return;
-		}
-
-		int size = guiSize(graphics.guiHeight(), camera);
-		int x = guiX(graphics.guiWidth(), size, camera);
-		int y = guiY(graphics.guiHeight(), size, camera);
-		graphics.fill(x - 1, y - 1, x + size + 1, y + size + 1, 0xFF000000);
-		graphics.blit(image, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST), x, y, x + size, y + size, 0.0F, 1.0F, 1.0F, 0.0F);
 	}
 }

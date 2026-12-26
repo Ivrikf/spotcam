@@ -1,6 +1,5 @@
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
-	id 'maven-publish'
 }
 
 // Keep heavy build output out of synced folders when MOD_WORK_DIR is set.
@@ -32,7 +31,7 @@ sourceSets {
 
 loom {
 	if (workDir) {
-		runs.configureEach { runDir = "$workDir/${project.hasProperty("sodium") ? "run-sodium" : "run"}" }
+		runs.configureEach { runDir = "$workDir/${System.getenv("SPOTCAM_RUN") ?: "run"}" }
 	}
 	mods {
 		"spotcam" {
@@ -47,6 +46,11 @@ loom {
 			name = "Client Game Test"
 			source sourceSets.gametest
 			property "fabric.client.gametest"
+			// The window opens at its final size, because resizing it from a test can crash the game itself.
+			programArgs "--width", System.getenv("SPOTCAM_WIDTH") ?: "1280", "--height", System.getenv("SPOTCAM_HEIGHT") ?: "720"
+			if (project.hasProperty("withoutMod")) {
+				property "fabric.debug.disableModIds", "spotcam"
+			}
 			property "fabric.client.gametest.disableNetworkSynchronizer", "true"
 		}
 	}
@@ -88,30 +92,4 @@ java {
 
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
-}
-
-jar {
-	def projectName = project.name
-	inputs.property "projectName", projectName
-
-	from("LICENSE") {
-		rename { "${it}_$projectName"}
-	}
-}
-
-// configure the maven publication
-publishing {
-	publications {
-		create("mavenJava", MavenPublication) {
-			from components.java
-		}
-	}
-
-	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
-	repositories {
-		// Add repositories to publish to here.
-		// Notice: This block does NOT have the same function as the block in the top level.
-		// The repositories here will be used for publishing your artifact, not for
-		// retrieving dependencies.
-	}
 }

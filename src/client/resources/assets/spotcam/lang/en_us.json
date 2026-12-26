@@ -2,6 +2,20 @@
 	"key.category.spotcam.keys": "Spotcam",
 	"key.spotcam.place": "Place camera here",
 	"key.spotcam.toggle": "Show / hide window",
+	"key.spotcam.edit": "Edit camera",
 	"spotcam.placed": "Camera locked here",
-	"spotcam.none": "No camera yet. Press %s to place one"
+	"spotcam.none": "No camera yet. Press %s to place one",
+	"spotcam.edit.title": "Edit camera",
+	"spotcam.edit.hint": "Drag to move, corners or scroll to resize",
+	"spotcam.aim": "Aim",
+	"spotcam.move_here": "Move camera to me",
+	"spotcam.me_hidden": "Me: hidden",
+	"spotcam.me_shown": "Me: shown",
+	"spotcam.remove": "Remove",
+	"spotcam.done": "Done",
+	"spotcam.aim.title": "Aim camera",
+	"spotcam.aim.hint": "Drag to look, scroll to zoom, move keys to fly",
+	"spotcam.aim.fov": "Lens %s°",
+	"spotcam.cancel": "Cancel",
+	"spotcam.save": "Save"
 }

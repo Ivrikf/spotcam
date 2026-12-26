@@ -1,0 +1,21 @@
+{
+	"key.category.spotcam.keys": "Spotcam",
+	"key.spotcam.place": "הנחת מצלמה כאן",
+	"key.spotcam.toggle": "הצגה / הסתרה של החלון",
+	"key.spotcam.edit": "עריכת המצלמה",
+	"spotcam.placed": "המצלמה ננעלה כאן",
+	"spotcam.none": "עוד אין מצלמה. לחיצה על %s תניח אחת",
+	"spotcam.edit.title": "עריכת המצלמה",
+	"spotcam.edit.hint": "גרירה להזזה, פינות או גלגלת לשינוי גודל",
+	"spotcam.aim": "כיוון",
+	"spotcam.move_here": "המצלמה אליי",
+	"spotcam.me_hidden": "אני: מוסתר",
+	"spotcam.me_shown": "אני: מוצג",
+	"spotcam.remove": "הסרה",
+	"spotcam.done": "סיום",
+	"spotcam.aim.title": "כיוון המצלמה",
+	"spotcam.aim.hint": "גרירה להסתכל, גלגלת לזום, מקשי תנועה לזוז",
+	"spotcam.aim.fov": "עדשה %s°",
+	"spotcam.cancel": "ביטול",
+	"spotcam.save": "שמירה"
+}
