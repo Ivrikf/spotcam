@@ -1,0 +1,13 @@
+{
+	"schemaVersion": 1,
+	"id": "spotcam",
+	"version": "${version}",
+	"name": "Spotcam",
+	"description": "Lock a camera anywhere in the world and watch it live in a window while you build.",
+	"authors": ["Spotcam"],
+	"license": "All-Rights-Reserved",
+	"environment": "client",
+	"entrypoints": { "client": ["dev.spotcam.SpotcamClient"] },
+	"mixins": [{ "config": "spotcam.client.mixins.json", "environment": "client" }],
+	"depends": { "fabricloader": ">=0.20.1", "minecraft": "~26.4", "java": ">=25", "fabric-api": "*" }
+}

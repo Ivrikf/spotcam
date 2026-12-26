@@ -1,0 +1,17 @@
+{
+	"required": true,
+	"package": "dev.spotcam.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"plugin": "dev.spotcam.mixin.SpotcamMixinPlugin",
+	"client": [
+		"CameraAccessor",
+		"GameRendererMixin",
+		"LevelExtractorAccessor",
+		"LevelRendererMixin",
+		"MinecraftMixin",
+		"SectionOcclusionGraphMixin",
+		"sodium.RenderSectionManagerAccessor",
+		"sodium.SodiumWorldRendererAccessor"
+	],
+	"injectors": { "defaultRequire": 1 }
+}

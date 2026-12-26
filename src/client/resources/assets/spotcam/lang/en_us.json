@@ -1,0 +1,7 @@
+{
+	"key.category.spotcam.keys": "Spotcam",
+	"key.spotcam.place": "Place camera here",
+	"key.spotcam.toggle": "Show / hide window",
+	"spotcam.placed": "Camera locked here",
+	"spotcam.none": "No camera yet. Press %s to place one"
+}
