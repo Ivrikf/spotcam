@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 
 /** Move and resize the window, and reach everything else the camera can do. */
 public final class LayoutScreen extends SpotScreen {
-	private static final int GRIP = 7;
+	private static final int GRIP = 8;
 	private static final int SNAP = 5;
 
 	private enum Drag {
@@ -38,19 +38,27 @@ public final class LayoutScreen extends SpotScreen {
 
 	@Override
 	protected void init() {
+		boolean shown = this.camera.showPlayer;
 		this.layoutBar(
 			List.of(
-				new InkButton(Component.translatable("spotcam.aim"), InkButton.Kind.PLAIN, () -> this.minecraft.gui.setScreen(new AimScreen(this.camera))),
-				new InkButton(Component.translatable("spotcam.move_here"), InkButton.Kind.PLAIN, () -> SpotcamClient.placeHere(this.minecraft)),
-				new InkButton(Component.translatable(this.camera.showPlayer ? "spotcam.me_shown" : "spotcam.me_hidden"), InkButton.Kind.PLAIN, () -> {
-					this.camera.showPlayer = !this.camera.showPlayer;
-					this.rebuildWidgets();
-				}),
-				new InkButton(Component.translatable("spotcam.remove"), InkButton.Kind.DANGER, () -> {
+				new CandyButton(
+					Component.translatable("spotcam.aim"), CandyButton.Color.BLUE, "aim", () -> this.minecraft.gui.setScreen(new AimScreen(this.camera))
+				),
+				new CandyButton(Component.translatable("spotcam.move_here"), CandyButton.Color.GREEN, "here", () -> SpotcamClient.placeHere(this.minecraft)),
+				new CandyButton(
+					Component.translatable(shown ? "spotcam.me_shown" : "spotcam.me_hidden"),
+					shown ? CandyButton.Color.PINK : CandyButton.Color.LAVENDER,
+					shown ? "eye" : "eye_off",
+					() -> {
+						this.camera.showPlayer = !this.camera.showPlayer;
+						this.rebuildWidgets();
+					}
+				),
+				new CandyButton(Component.translatable("spotcam.remove"), CandyButton.Color.RED, "trash", () -> {
 					SpotcamClient.removeCamera();
 					this.minecraft.gui.setScreen(null);
 				}),
-				new InkButton(Component.translatable("spotcam.done"), InkButton.Kind.MAIN, this::onClose)
+				new CandyButton(Component.translatable("spotcam.done"), CandyButton.Color.ORANGE, "check", this::onClose)
 			),
 			this.barAtTop
 		);
@@ -81,13 +89,18 @@ public final class LayoutScreen extends SpotScreen {
 		if (this.drag == Drag.MOVE) {
 			int cx = frame.x() + frame.size() / 2;
 			int cy = frame.y() + frame.size() / 2;
-			if (this.snappedX) graphics.fill(cx, 0, cx + 1, this.height, Look.MARIGOLD);
-			if (this.snappedY) graphics.fill(0, cy, this.width, cy + 1, Look.MARIGOLD);
+			if (this.snappedX) graphics.fill(cx, 0, cx + 1, this.height, Look.GUIDE);
+			if (this.snappedY) graphics.fill(0, cy, this.width, cy + 1, Look.GUIDE);
 		}
 
-		SpotHud.drawWindow(graphics, frame);
 		boolean active = this.drag != null || frame.contains(graphics.mouseX(), graphics.mouseY()) || this.overCorner(frame, graphics.mouseX(), graphics.mouseY());
-		Look.ticks(graphics, frame.x() - 1, frame.y() - 1, frame.size() + 2, frame.size() + 2, 10, 2, active ? Look.MARIGOLD : Look.CHALK);
+		SpotHud.drawWindow(graphics, frame, active);
+		for (int corner = 0; corner < 4; corner++) {
+			int x = frame.x() - 2 + (corner % 2) * (frame.size() + 4);
+			int y = frame.y() - 2 + (corner / 2) * (frame.size() + 4);
+			Look.sprite(graphics, "knob", x - Look.KNOB / 2, y - Look.KNOB / 2, Look.KNOB, Look.KNOB);
+		}
+
 		if (this.drag == Drag.RESIZE || this.overCorner(frame, graphics.mouseX(), graphics.mouseY())) {
 			graphics.requestCursor(CursorTypes.CROSSHAIR);
 		} else if (this.drag == Drag.MOVE || frame.contains(graphics.mouseX(), graphics.mouseY()) && !this.overBar(graphics.mouseX(), graphics.mouseY())) {

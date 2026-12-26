@@ -1,10 +1,11 @@
-# Spotcam design language: the drafting table
+# Spotcam design language: candy pixels
 
-The mod is a tool for people who build a picture out of blocks, so it should look like a drawing tool, not a security camera.
+Glossy pixel buttons you want to press. All sprites are our own and are drawn by `art/draw_ui.py`. Change them there, not by hand.
 
-- **Quiet:** the picture is the hero. The window has a thin chalk line and nothing written on it.
-- **Signature:** viewfinder corner ticks. They frame the window, mark what can be dragged, and highlight buttons.
-- **Colours:** ink `#14212B` (panels, 85-90% opaque), chalk `#EAE4D3` (lines, text), dim chalk `#9AA39F` (hints), marigold `#F2B33D` (the one accent: active, dragged, the main button), brick `#D9634A` (remove only).
-- **Shapes:** square corners and 1-pixel lines, like the game itself. No rounded panels, no gradients, no glow.
-- **Type:** the game's own font, sentence case, short verbs. It follows the player's language and font.
-- **Screens:** one bar at the bottom, never a scrolling settings page.
+- **Buttons:** dark navy outline, rounded corners, a light top half, one slanted shine on the left, two unmatched white glints and a thick darker bottom. Hover is brighter. Pressed drops the face by 2 pixels.
+- **A colour is a meaning:** blue = aim, green = place or save, pink / lavender = am I in the picture, red = remove, orange = done and everything being dragged, lavender = calm (cancel, the window's frame).
+- **Panel:** deep indigo, so the colours pop.
+- **Text and icons:** the game's own font in white with a dark shadow of the button's colour. 9-pixel icons beside every label.
+- **The picture is the hero:** its frame is thin and lavender. Orange knobs show up only while editing.
+- **Pixels:** one art pixel is one GUI pixel, like the rest of the game. Never scaled or rotated.
+- **Screens:** one bar, never a scrolling settings page.

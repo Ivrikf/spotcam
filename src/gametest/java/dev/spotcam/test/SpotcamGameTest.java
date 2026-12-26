@@ -71,6 +71,19 @@ final class SpotcamGameTest {
 			context.getInput().scroll(3);
 			context.waitTicks(2);
 			check(camera(context).size > sizeBefore, "Scrolling makes the window bigger");
+			context.runOnClient(minecraft -> {
+				minecraft.setLastInputType(InputType.MOUSE);
+				SpotcamClient.camera().showPlayer = true;
+				minecraft.gui.setScreen(new LayoutScreen(SpotcamClient.camera()));
+			});
+			context.waitTicks(2);
+			hold(context, "spotcam.aim");
+			context.waitTicks(2);
+			context.takeScreenshot("3b-held");
+			context.runOnClient(minecraft -> {
+				SpotcamClient.camera().showPlayer = false;
+				minecraft.gui.setScreen(new LayoutScreen(SpotcamClient.camera()));
+			});
 			drag(context, 1130, 150, 200, 260);
 			check(camera(context).anchorX < 0.2F, "Dragging moves the window, anchorX=" + camera(context).anchorX);
 			context.takeScreenshot("4-moved");
@@ -81,6 +94,26 @@ final class SpotcamGameTest {
 			context.runOnClient(minecraft -> minecraft.gui.setScreen(new AimScreen(SpotcamClient.camera())));
 			context.waitTicks(5);
 			context.takeScreenshot("5-aim");
+			// The same view through the player's own eyes, to compare the two pictures.
+			context.runOnClient(minecraft -> {
+				minecraft.gui.setScreen(null);
+				SpotcamClient.camera().enabled = false;
+				minecraft.options.fov().set(Math.round(AimScreen.screenFov(40.0F)));
+			});
+			server.runCommand("execute as @a run attribute @s minecraft:gravity base set 0");
+			server.runCommand("setblock 0 -53 0 minecraft:air");
+			server.runCommand("tp @a 0.0 " + (EYE_Y - 1.62) + " 0.0 0 0");
+			context.waitTicks(20);
+			context.takeScreenshot("5b-own-eyes");
+			server.runCommand("tp @a 26.5 -46 4.5 60 12");
+			server.runCommand("execute as @a run attribute @s minecraft:gravity base reset");
+			context.waitTicks(20);
+			context.runOnClient(minecraft -> {
+				minecraft.options.fov().set(70);
+				SpotcamClient.camera().enabled = true;
+				minecraft.gui.setScreen(new AimScreen(SpotcamClient.camera()));
+			});
+			context.waitTicks(3);
 			SpotCamera before = copy(context);
 			context.getInput().scroll(-3);
 			drag(context, 640, 300, 740, 340);
@@ -182,6 +215,29 @@ final class SpotcamGameTest {
 		}
 	}
 
+	/** Points at a button and keeps the mouse down on it. */
+	private static void hold(final ClientGameTestContext context, final String label) {
+		double[] at = context.computeOnClient(minecraft -> {
+			double scale = minecraft.getWindow().getGuiScale();
+			for (var child : minecraft.gui.screen().children()) {
+				if (child instanceof AbstractButton button && button.getMessage().equals(Component.translatable(label))) {
+					return new double[] {(button.getX() + button.getWidth() / 2.0) * scale, (button.getY() + 10) * scale};
+				}
+			}
+
+			throw new AssertionError("No button " + label);
+		});
+		context.getInput().setCursorPos(at[0], at[1] - 1);
+		context.waitTicks(1);
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.waitTicks(1);
+		context.runOnClient(minecraft -> {
+			double scale = minecraft.getWindow().getGuiScale();
+			minecraft.setLastInputType(InputType.MOUSE);
+			minecraft.gui.screen().mouseClicked(new MouseButtonEvent(at[0] / scale, at[1] / scale, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
+		});
+	}
+
 	private static void click(final ClientGameTestContext context, final String label) {
 		context.runOnClient(minecraft -> {
 			for (var child : minecraft.gui.screen().children()) {
@@ -190,7 +246,10 @@ final class SpotcamGameTest {
 						button.getX() + button.getWidth() / 2.0, button.getY() + button.getHeight() / 2.0, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)
 					);
 					minecraft.setLastInputType(InputType.MOUSE);
-					check(minecraft.gui.screen().mouseClicked(event, false), "Button works: " + label);
+					var screen = minecraft.gui.screen();
+					check(screen.mouseClicked(event, false), "Button takes the click: " + label);
+					check(minecraft.gui.screen() == screen, "Nothing happens before the button is let go: " + label);
+					screen.mouseReleased(event);
 					return;
 				}
 			}

@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** The live window on the game screen. */
 public final class SpotHud implements HudElement {
-	static final int MARGIN = 6;
+	static final int MARGIN = 8;
 
 	/** Where the window sits, in GUI units. */
 	record Frame(int x, int y, int size) {
@@ -39,18 +39,19 @@ public final class SpotHud implements HudElement {
 		if (!(Minecraft.getInstance().gui.screen() instanceof SpotScreen)) {
 			SpotCamera camera = SpotcamClient.camera();
 			if (camera != null && camera.enabled) {
-				drawWindow(graphics, frame(graphics.guiWidth(), graphics.guiHeight(), camera));
+				drawWindow(graphics, frame(graphics.guiWidth(), graphics.guiHeight(), camera), false);
 			}
 		}
 	}
 
-	static void drawWindow(final GuiGraphicsExtractor graphics, final Frame frame) {
+	static void drawWindow(final GuiGraphicsExtractor graphics, final Frame frame, final boolean active) {
 		SpotView view = SpotcamClient.view();
 		// Right after aiming, the last picture is still the full-screen one. It is replaced within a frame.
 		GpuTextureView image = view == null || view.isWide() ? null : view.image();
 		if (image != null) {
-			graphics.fill(frame.x - 1, frame.y - 1, frame.x + frame.size + 1, frame.y + frame.size + 1, Look.CHALK);
+			int outer = frame.size + 2 * Look.FRAME;
 			Look.picture(graphics, image, frame.x, frame.y, frame.size, frame.size);
+			Look.sprite(graphics, active ? "frame_active" : "frame", frame.x - Look.FRAME, frame.y - Look.FRAME, outer, outer);
 		}
 	}
 }

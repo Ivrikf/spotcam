@@ -51,13 +51,13 @@ public final class AimScreen extends SpotScreen {
 	@Override
 	protected void init() {
 		this.held.clear();
-		InkButton cancel = new InkButton(Component.translatable("spotcam.cancel"), InkButton.Kind.PLAIN, this::onClose);
-		InkButton save = new InkButton(Component.translatable("spotcam.save"), InkButton.Kind.MAIN, this::saveAndClose);
+		CandyButton cancel = new CandyButton(Component.translatable("spotcam.cancel"), CandyButton.Color.LAVENDER, "cross", this::onClose);
+		CandyButton save = new CandyButton(Component.translatable("spotcam.save"), CandyButton.Color.GREEN, "check", this::saveAndClose);
 		int room = this.sideRoom();
 		if (room >= Math.max(MIN_SIDE, Math.max(cancel.getWidth(), save.getWidth()))) {
 			// Beside the picture, so nothing covers what is being framed.
 			this.removeBar();
-			int y = this.height - SpotHud.MARGIN - InkButton.HEIGHT;
+			int y = this.height - SpotHud.MARGIN - CandyButton.HEIGHT;
 			cancel.setPosition(SpotHud.MARGIN, y);
 			save.setPosition(this.width - SpotHud.MARGIN - save.getWidth(), y);
 			this.addRenderableWidget(cancel);
@@ -100,7 +100,7 @@ public final class AimScreen extends SpotScreen {
 		SpotView view = SpotcamClient.view();
 		GpuTextureView image = view == null ? null : view.image();
 		if (image == null || !view.isWide()) {
-			graphics.fill(0, 0, this.width, this.height, Look.INK_SOLID);
+			graphics.fill(0, 0, this.width, this.height, Look.NIGHT);
 		} else {
 			Look.picture(graphics, image, 0, 0, this.width, this.height);
 		}
@@ -115,15 +115,14 @@ public final class AimScreen extends SpotScreen {
 		graphics.fill(x + size, y, this.width, y + size, Look.SHADE);
 		// Thirds, the way a draughtsman squares up a drawing.
 		for (int i = 1; i < 3; i++) {
-			graphics.fill(x + size * i / 3, y, x + size * i / 3 + 1, y + size, Look.CHALK_FAINT);
-			graphics.fill(x, y + size * i / 3, x + size, y + size * i / 3 + 1, Look.CHALK_FAINT);
+			graphics.fill(x + size * i / 3, y, x + size * i / 3 + 1, y + size, Look.GRID);
+			graphics.fill(x, y + size * i / 3, x + size, y + size * i / 3 + 1, Look.GRID);
 		}
 
-		Look.ticks(graphics, x, y, size, size, 16, 2, this.dragging ? Look.MARIGOLD : Look.CHALK);
+		Look.corners(graphics, x, y, size, this.dragging);
 		Component zoom = Component.translatable("spotcam.aim.fov", Math.round(this.camera.fov));
-		int zoomWidth = this.font.width(zoom);
-		graphics.fill(this.width - SpotHud.MARGIN - zoomWidth - 10, SpotHud.MARGIN, this.width - SpotHud.MARGIN, SpotHud.MARGIN + 16, Look.INK);
-		graphics.text(this.font, zoom, this.width - SpotHud.MARGIN - zoomWidth - 5, SpotHud.MARGIN + 4, Look.CHALK, false);
+		int zoomWidth = this.font.width(zoom) + 16;
+		Look.note(graphics, this.font, zoom, this.width - SpotHud.MARGIN - zoomWidth, SpotHud.MARGIN, zoomWidth);
 		if (!this.dragging) {
 			graphics.nextStratum();
 			if (this.hasBar()) {
@@ -137,10 +136,7 @@ public final class AimScreen extends SpotScreen {
 	}
 
 	private void drawSideHint(final GuiGraphicsExtractor graphics) {
-		int room = this.sideRoom();
-		int lines = this.font.split(this.hint(), room - 10).size();
-		graphics.fill(SpotHud.MARGIN, SpotHud.MARGIN, SpotHud.MARGIN + room, SpotHud.MARGIN + 7 + lines * this.font.lineHeight, Look.INK);
-		graphics.textWithWordWrap(this.font, this.hint(), SpotHud.MARGIN + 5, SpotHud.MARGIN + 4, room - 10, Look.CHALK, false);
+		Look.note(graphics, this.font, this.hint(), SpotHud.MARGIN, SpotHud.MARGIN, this.sideRoom());
 	}
 
 	@Override

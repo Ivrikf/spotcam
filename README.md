@@ -6,7 +6,7 @@ Minecraft Java 26.4, Fabric. Runs on your computer only, the server needs nothin
 
 ## Install
 1. Fabric Loader 0.20.1 or newer and Fabric API for 26.4.
-2. Put `spotcam-0.1.0.jar` in the `mods` folder.
+2. Put `spotcam-0.2.0.jar` in the `mods` folder.
 
 ## Use
 | Key | What it does |
@@ -21,10 +21,12 @@ Keys can be changed in Options > Controls. Every world and dimension remembers i
 ## Good to know
 - The camera can only see chunks your game has loaded. Go too far away and its picture empties.
 - Clouds and rain are left out of the picture.
+- Without Sodium, a camera on exact whole coordinates can show a few stray light pixels between chunks.
 
 ## Develop
 Needs JDK 25. Set `MOD_WORK_DIR` to keep build output out of a synced folder.
 
 - `./gradlew build` makes the jar.
+- `python art/draw_ui.py` redraws the interface sprites (see DESIGN.md).
 - `./gradlew runClientGameTest [-Psodium]` plays through the mod in a real game and saves screenshots.
 - `SPOTCAM_TEST=bench` with the same task measures the cost of the window.
