@@ -8,6 +8,7 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -137,7 +138,7 @@ public final class PhotoStore {
 			IntBuffer height = stack.mallocInt(1);
 			IntBuffer channels = stack.mallocInt(1);
 			if (!STBImage.stbi_info_from_memory(file, width, height, channels)) {
-				throw new IOException("Unknown picture format");
+				throw new UnsupportedPicture(formatOf(bytes));
 			}
 
 			if (width.get(0) > MAX_SOURCE_SIDE || height.get(0) > MAX_SOURCE_SIDE) {
@@ -159,6 +160,30 @@ public final class PhotoStore {
 		} finally {
 			MemoryUtil.memFree(file);
 		}
+	}
+
+	/** A picture in a format this mod cannot read. */
+	public static final class UnsupportedPicture extends IOException {
+		/** What the file really is, or null when that is unknown. The name of a file often says something else. */
+		public final @Nullable String format;
+
+		private UnsupportedPicture(final @Nullable String format) {
+			super("Unsupported picture format: " + format);
+			this.format = format;
+		}
+	}
+
+	private static @Nullable String formatOf(final byte[] bytes) {
+		String start = new String(bytes, 0, Math.min(bytes.length, 16), StandardCharsets.ISO_8859_1);
+		if (start.startsWith("RIFF") && start.startsWith("WEBP", 8)) {
+			return "WebP";
+		}
+
+		if (start.startsWith("ftyp", 4)) {
+			return start.startsWith("avif", 8) ? "AVIF" : "HEIC";
+		}
+
+		return null;
 	}
 
 	private static NativeImage shrink(final NativeImage image) {

@@ -1,4 +1,4 @@
-# Spotcam
+# <img src="src/client/resources/assets/spotcam/icon.png" width="48" align="top"> Spotcam
 
 Lock a camera anywhere in your Minecraft world and watch it live in a small window while you build.
 
@@ -12,7 +12,7 @@ It is made for perspective builds, which only look right from one exact spot. Fr
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for your game version in the `mods` folder.
-3. Put `spotcam-0.4.0.jar` from the [Releases page](../../releases/latest) in the same folder.
+3. Put `spotcam-0.4.1.jar` from the [Releases page](../../releases/latest) in the same folder.
 
 ## Use
 
@@ -29,7 +29,7 @@ You can change the keys in Options > Controls. Every world and dimension remembe
 
 ![The edit screen, with a row of cameras and colourful pixel buttons](docs/edit.png)
 
-**Photo.** Drag a PNG or JPG into the game and it lies over the picture like tracing paper. Move it, resize it, turn it and set how strong it is. The mod keeps a small copy on your computer and never sends it anywhere.
+**Photo.** Drag a PNG or JPG (not WebP) into the game and it lies over the picture like tracing paper. Move it, resize it, turn it and set how strong it is. The mod keeps a small copy on your computer and never sends it anywhere.
 
 ![A drawing of a heart laid see-through over the blocks](docs/photo.png)
 
@@ -44,7 +44,7 @@ You can change the keys in Options > Controls. Every world and dimension remembe
 - The camera only sees chunks your game has loaded. If you go too far away, its picture empties.
 - Clouds and rain are left out of the picture.
 - Flying the camera can count as freecam. On servers with rules against that, ask first.
-- Shaders and Axiom have not been tested yet.
+- It runs next to Iris with shaders off. With shaders on, and with Axiom, it has not been tested yet.
 - Without Sodium, a camera on exact whole coordinates can show a few stray light pixels between chunks.
 
 ## Made with AI

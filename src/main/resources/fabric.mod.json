@@ -4,7 +4,14 @@
 	"version": "${version}",
 	"name": "Spotcam",
 	"description": "Lock a camera anywhere in the world and watch it live in a window while you build.",
-	"authors": ["Spotcam"],
+	"authors": ["Ivri"],
+	"contributors": ["Claude (AI)"],
+	"contact": {
+		"homepage": "https://github.com/Ivrikf/spotcam",
+		"sources": "https://github.com/Ivrikf/spotcam",
+		"issues": "https://github.com/Ivrikf/spotcam/issues"
+	},
+	"icon": "assets/spotcam/icon.png",
 	"license": "MIT",
 	"environment": "client",
 	"entrypoints": { "client": ["dev.spotcam.SpotcamClient"] },

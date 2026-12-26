@@ -95,7 +95,8 @@ public final class PhotoScreen extends FramedScreen {
 			this.rebuildWidgets();
 		} catch (IOException | RuntimeException e) {
 			LoggerFactory.getLogger("spotcam").warn("Could not use the picture", e);
-			this.say(Component.translatable("spotcam.photo.failed"));
+			String format = e instanceof PhotoStore.UnsupportedPicture unsupported ? unsupported.format : null;
+			this.say(format == null ? Component.translatable("spotcam.photo.failed") : Component.translatable("spotcam.photo.unsupported", format));
 		}
 	}
 

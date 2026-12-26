@@ -49,5 +49,6 @@
 	"spotcam.photo.turn": "סיבוב התמונה",
 	"spotcam.photo.shown": "תמונה: מוצגת",
 	"spotcam.photo.hidden": "תמונה: מוסתרת",
-	"spotcam.photo.remove": "הסרת התמונה"
+	"spotcam.photo.remove": "הסרת התמונה",
+	"spotcam.photo.unsupported": "זו תמונת %s. קודם שומרים אותה כ-PNG או JPG"
 }

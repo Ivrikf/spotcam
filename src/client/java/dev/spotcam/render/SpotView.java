@@ -6,6 +6,8 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.resource.CrossFrameResourcePool;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.spotcam.SpotCamera;
 import dev.spotcam.compat.SodiumCompat;
@@ -58,13 +60,21 @@ public final class SpotView implements AutoCloseable {
 	private final Projection projection = new Projection();
 	private final ProjectionMatrixBuffer projectionBuffer = new ProjectionMatrixBuffer("spotcam");
 	private final GlobalSettingsUniform globals = new GlobalSettingsUniform();
-	private final FogRenderer fogRenderer = new FogRenderer();
+	private final FogRenderer fogRenderer = createFogRenderer();
 	private final CrossFrameResourcePool resourcePool = new CrossFrameResourcePool(3);
 	private final List<SectionRenderDispatcher.RenderSection> savedVisible = new ArrayList<>();
 	private final List<SectionRenderDispatcher.RenderSection> savedNearby = new ArrayList<>();
 	private final RenderTarget target;
 	private boolean hasImage;
 	private boolean fullScreen;
+
+	private static FogRenderer createFogRenderer() {
+		// The constructor points the game's fog at the new renderer, which is not ours to keep.
+		GpuBufferSlice gameFog = RenderSystem.getShaderFog();
+		FogRenderer renderer = new FogRenderer();
+		RenderSystem.setShaderFog(gameFog);
+		return renderer;
+	}
 
 	public SpotView(final Minecraft minecraft, final int width, final int height) {
 		this.minecraft = minecraft;
@@ -114,6 +124,11 @@ public final class SpotView implements AutoCloseable {
 		CameraRenderState mainCameraState = state.cameraRenderState;
 		boolean sodium = SodiumCompat.isActive();
 		active = this;
+		// Everything set for this pass belongs to this view and dies with it, so the game gets its own values back.
+		// Without that, things drawn after leaving the world (a player on the title screen) read freed memory.
+		GpuBufferSlice gameFog = RenderSystem.getShaderFog();
+		GpuBufferSlice gameLights = RenderSystem.getShaderLights();
+		GpuBuffer gameSettings = RenderSystem.getGlobalSettingsUniform();
 		RenderSystem.backupProjectionMatrix();
 
 		try {
@@ -144,7 +159,9 @@ public final class SpotView implements AutoCloseable {
 			levelRenderer.entityRenderDispatcher().prepare(mainCamera, this.minecraft.crosshairPickEntity);
 			levelRenderer.blockEntityRenderDispatcher().prepare(mainCamera.position());
 			RenderSystem.restoreProjectionMatrix();
-			RenderSystem.setShaderFog(this.fogRenderer.getBuffer(FogRenderer.FogMode.NONE));
+			RenderSystem.setShaderFog(gameFog);
+			RenderSystem.setShaderLights(gameLights);
+			RenderSystem.setGlobalSettingsUniform(gameSettings);
 			this.fogRenderer.endFrame();
 			this.resourcePool.endFrame();
 			active = null;

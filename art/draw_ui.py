@@ -243,6 +243,58 @@ def track(name, colors):
     c.save(name, (4, 3, 4, 3))
 
 
+def icon():
+    """The mod's own picture: a heart of blocks caught in a viewfinder, with one block still on its way in."""
+    n = 64
+    c = Canvas(n, n)
+    tile = shape(n, n, (6, 4, 3, 2, 1, 1))
+    rim = edge(tile)
+    inner = edge(tile - rim)
+    for x, y in tile:
+        # Sky in flat bands, then a strip of grass whose edge steps like blocks do.
+        grass = 47 + (x // 8 % 3 == 1)
+        sky = "4a7ce2" if y < 13 else "5b93eb" if y < 25 else "74b0f3" if y < 38 else "a9d8fb"
+        ground = "b9ea88" if y == grass else "7dcc56" if y < grass + 5 else "46a844"
+        c.set(x, y, OUTLINE if (x, y) in rim else "a9d8fb" if (x, y) in inner and y < 8 else "1f6b55" if y >= n - 5 else ground if y >= grass else sky)
+
+    def block(x0, y0, size, ramp):
+        lip, mid, light, sheen = ramp
+        for y in range(size):
+            for x in range(size):
+                edge_top, edge_low = y == 0 or x == 0, y == size - 1 or x == size - 1
+                c.set(x0 + x, y0 + y, light if edge_top and not edge_low else lip if edge_low else mid)
+        c.set(x0 + 1, y0 + 1, sheen)
+
+    heart = (".oo.oo.", "oRRoRRo", "oRPRRRo", "oRRRRRo", ".oRRRo.", "..oRo..", "...o...")
+    dark = ("120f26", "2a2650", "4a4580", "857fb4")
+    pink = (RAMPS["pink"][1], RAMPS["pink"][3], "ffffff", "ffffff")
+    for row, line in enumerate(heart):
+        for column, piece in enumerate(line):
+            if piece != "." and (row, column) != (4, 5):
+                block(11 + column * 6, 11 + row * 6, 6, dark if piece == "o" else pink if piece == "P" else RAMPS["red"])
+    block(44, 42, 8, dark)
+
+    # Orange viewfinder corners, lit from above like every other sprite.
+    lip, mid, light, sheen = RAMPS["orange"]
+    arm, thick, low, high = 15, 5, 6, 57
+    for fx in (0, 1):
+        for fy in (0, 1):
+            points = set()
+            for a in range(arm):
+                for t in range(thick):
+                    for x, y in ((a, t), (t, a)):
+                        points.add((high - x if fx else low + x, high - y if fy else low + y))
+            line = edge(points)
+            for x, y in points:
+                c.set(x, y, OUTLINE if (x, y) in line else sheen if (x, y - 1) in line else lip if (x, y + 1) in line else light if y < 32 else mid)
+
+    big = Canvas(n * 4, n * 4)
+    for (x, y), color in c.px.items():
+        for i in range(16):
+            big.set(x * 4 + i % 4, y * 4 + i // 4, color)
+    big.save("../../../icon")
+
+
 for color, ramp in RAMPS.items():
     for state in ("normal", "hover", "pressed"):
         button(color, ramp, state)
@@ -265,4 +317,5 @@ for name, line in (("field", "4d4672"), ("field_active", RAMPS["orange"][2])):
         c.set(x, y, line if (x, y) in rim else "221f42" if y > 1 else OUTLINE)
     c.save(name, (4, 4, 4, 4))
 icons()
+icon()
 print(len(os.listdir(OUT)), "files in", os.path.normpath(OUT).split("Spotcam")[-1])

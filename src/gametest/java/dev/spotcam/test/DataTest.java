@@ -7,6 +7,7 @@ import dev.spotcam.ShareCode;
 import dev.spotcam.SpotCamera;
 import dev.spotcam.SpotStore;
 import dev.spotcam.SpotWorld;
+import dev.spotcam.photo.PhotoStore;
 import dev.spotcam.photo.SpotPhoto;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,6 +24,7 @@ final class DataTest {
 		try {
 			Path folder = Files.createTempDirectory("spotcam-test");
 			settings(folder);
+			pictures(folder);
 		} catch (IOException e) {
 			throw new AssertionError(e);
 		}
@@ -70,6 +72,18 @@ final class DataTest {
 		SpotStore damaged = new SpotStore(file);
 		damaged.load();
 		check(damaged.get(KEY) == null && Files.exists(folder.resolve("spotcam-unreadable.json")), "A damaged file does not crash and is kept");
+	}
+
+	private static void pictures(final Path folder) throws IOException {
+		// Pictures saved from the web are often WebP, whatever their name says.
+		Path file = folder.resolve("picture.png");
+		Files.write(file, "RIFF0000WEBPVP8 ".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+		try {
+			PhotoStore.add(file);
+			throw new AssertionError("A WebP picture must be refused");
+		} catch (PhotoStore.UnsupportedPicture e) {
+			check("WebP".equals(e.format), "A WebP picture is named in the message");
+		}
 	}
 
 	private static void codes() {

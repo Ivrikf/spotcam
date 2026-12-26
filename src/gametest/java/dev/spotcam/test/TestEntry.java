@@ -10,6 +10,7 @@ public class TestEntry implements FabricClientGameTest {
 		switch (String.valueOf(System.getenv("SPOTCAM_TEST"))) {
 			case "resize-control" -> ResizeControl.run(context);
 			case "hebrew" -> HebrewLook.run(context);
+			case "title" -> AfterWorldTest.run(context);
 			case "bench" -> SpotcamBenchmark.run(context);
 			default -> SpotcamGameTest.run(context);
 		}
