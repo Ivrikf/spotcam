@@ -12,7 +12,7 @@ It is made for perspective builds, which only look right from one exact spot. Fr
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for your game version in the `mods` folder.
-3. Put `spotcam-0.3.0.jar` from the Releases page in the same folder.
+3. Put `spotcam-0.3.0.jar` from the [Releases page](../../releases/latest) in the same folder.
 
 ## Use
 
