@@ -5,6 +5,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
@@ -17,6 +20,9 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.regex.Pattern;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.stb.STBImage;
@@ -129,8 +135,12 @@ public final class PhotoStore {
 		}
 	}
 
-	/** Reads PNG, JPG, BMP and still GIF files. */
+	/** Reads PNG, JPG, WebP, BMP and still GIF files. */
 	private static NativeImage decode(final byte[] bytes) throws IOException {
+		if ("WebP".equals(formatOf(bytes))) {
+			return decodeWebP(bytes);
+		}
+
 		ByteBuffer file = MemoryUtil.memAlloc(bytes.length);
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			file.put(bytes).flip();
@@ -159,6 +169,34 @@ public final class PhotoStore {
 			}
 		} finally {
 			MemoryUtil.memFree(file);
+		}
+	}
+
+	/** The game's own picture reader does not know WebP, which is what most pictures on the web are. */
+	private static NativeImage decodeWebP(final byte[] bytes) throws IOException {
+		// Asked for directly instead of through ImageIO's search, which cannot see inside a mod's class loader.
+		ImageReader reader = new WebPImageReaderSpi().createReaderInstance(null);
+		try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
+			reader.setInput(in);
+			if (reader.getWidth(0) > MAX_SOURCE_SIDE || reader.getHeight(0) > MAX_SOURCE_SIDE) {
+				throw new IOException("Picture is too large");
+			}
+
+			BufferedImage picture = reader.read(0);
+			NativeImage image = new NativeImage(picture.getWidth(), picture.getHeight(), false);
+			int[] row = new int[picture.getWidth()];
+			for (int y = 0; y < picture.getHeight(); y++) {
+				picture.getRGB(0, y, row.length, 1, row, 0, row.length);
+				for (int x = 0; x < row.length; x++) {
+					image.setPixel(x, y, row[x]);
+				}
+			}
+
+			return image;
+		} catch (RuntimeException e) {
+			throw new IOException("Damaged WebP picture", e);
+		} finally {
+			reader.dispose();
 		}
 	}
 

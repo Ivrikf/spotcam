@@ -16,6 +16,7 @@ repositories {
 		forRepository { maven { url = 'https://api.modrinth.com/maven' } }
 		filter { includeGroup 'maven.modrinth' }
 	}
+	mavenCentral()
 }
 
 loom {
@@ -64,6 +65,11 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
+	// Reads WebP pictures. Packed inside the mod's jar, so players have nothing extra to install.
+	for (part in ['imageio:imageio-webp', 'imageio:imageio-core', 'imageio:imageio-metadata', 'common:common-lang', 'common:common-io', 'common:common-image']) {
+		include clientImplementation("com.twelvemonkeys.${part}:${project.twelvemonkeys_version}")
+	}
+
 	// Sodium is optional: the mod is compiled against it and works with or without it.
 	clientCompileOnly "maven.modrinth:sodium:${project.sodium_version}"
 	if (project.hasProperty('sodium')) {
@@ -96,4 +102,23 @@ java {
 
 jar {
 	from("LICENSE") { rename { "LICENSE_spotcam" } }
+	from("LICENSE-THIRD-PARTY")
+}
+
+// ./gradlew runReleaseTest : the same play-through, but with the finished jar in a plain game, the way players run it.
+tasks.register('gametestJar', Jar) {
+	archiveClassifier = 'gametest'
+	from sourceSets.gametest.output
+}
+
+dependencies {
+	productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	productionRuntimeMods fabricApi.module('fabric-client-gametest-api-v1', project.fabric_api_version)
+}
+
+tasks.register('runReleaseTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	mods.from tasks.named('jar'), tasks.named('gametestJar')
+	runDir = file("${workDir ?: layout.buildDirectory.get()}/run-release")
+	jvmArgs.addAll '-Dfabric.client.gametest', '-Dfabric.client.gametest.disableNetworkSynchronizer=true'
+	programArgs.addAll '--width', '1280', '--height', '720'
 }

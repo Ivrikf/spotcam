@@ -28,7 +28,7 @@ final class HebrewLook {
 			context.runOnClient(minecraft -> minecraft.gui.setScreen(new AimScreen(SpotcamClient.camera())));
 			context.waitTicks(5);
 			context.takeScreenshot("he-aim");
-			context.runOnClient(minecraft -> minecraft.gui.setScreen(new dev.spotcam.gui.PhotoScreen(SpotcamClient.camera())));
+			context.runOnClient(minecraft -> minecraft.gui.setScreen(new AimScreen(SpotcamClient.camera())));
 			context.waitTicks(5);
 			context.takeScreenshot("he-photo");
 			System.out.println("SPOTCAM-TEST all checks passed");

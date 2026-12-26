@@ -44,11 +44,18 @@
 	"spotcam.photo.empty": "Drag a picture file into the game",
 	"spotcam.photo.hint": "Drag to move, scroll to resize",
 	"spotcam.photo.choose": "Choose file",
-	"spotcam.photo.failed": "Could not open it. Use a PNG or JPG",
+	"spotcam.photo.failed": "Could not open it. Use PNG, JPG or WebP",
 	"spotcam.photo.opacity": "Strength",
 	"spotcam.photo.turn": "Turn the photo",
 	"spotcam.photo.shown": "Photo: shown",
 	"spotcam.photo.hidden": "Photo: hidden",
 	"spotcam.photo.remove": "Remove photo",
-	"spotcam.photo.unsupported": "This is a %s picture. Save it as PNG or JPG first"
+	"spotcam.photo.unsupported": "This is a %s picture. Save it as PNG or JPG first",
+	"spotcam.place_shown": "Coordinates: shown",
+	"spotcam.place_hidden": "Coordinates: hidden",
+	"spotcam.aim.x": "X, east and west",
+	"spotcam.aim.y": "Y, height",
+	"spotcam.aim.z": "Z, south and north",
+	"spotcam.aim.yaw": "Turn, -180 to 180",
+	"spotcam.aim.pitch": "Tilt, -90 up to 90 down"
 }

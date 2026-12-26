@@ -44,11 +44,18 @@
 	"spotcam.photo.empty": "גוררים קובץ תמונה לתוך המשחק",
 	"spotcam.photo.hint": "גרירה להזזה, גלגלת לגודל",
 	"spotcam.photo.choose": "בחירת קובץ",
-	"spotcam.photo.failed": "לא נפתח. צריך PNG או JPG",
+	"spotcam.photo.failed": "לא נפתח. מתאימים PNG, JPG או WebP",
 	"spotcam.photo.opacity": "חוזק",
 	"spotcam.photo.turn": "סיבוב התמונה",
 	"spotcam.photo.shown": "תמונה: מוצגת",
 	"spotcam.photo.hidden": "תמונה: מוסתרת",
 	"spotcam.photo.remove": "הסרת התמונה",
-	"spotcam.photo.unsupported": "זו תמונת %s. קודם שומרים אותה כ-PNG או JPG"
+	"spotcam.photo.unsupported": "זו תמונת %s. קודם שומרים אותה כ-PNG או JPG",
+	"spotcam.place_shown": "קואורדינטות: מוצגות",
+	"spotcam.place_hidden": "קואורדינטות: מוסתרות",
+	"spotcam.aim.x": "X, מזרח ומערב",
+	"spotcam.aim.y": "Y, גובה",
+	"spotcam.aim.z": "Z, דרום וצפון",
+	"spotcam.aim.yaw": "סיבוב, 180- עד 180",
+	"spotcam.aim.pitch": "הטיה, 90- למעלה עד 90 למטה"
 }

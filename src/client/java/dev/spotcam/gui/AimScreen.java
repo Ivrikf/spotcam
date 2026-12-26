@@ -3,16 +3,24 @@ package dev.spotcam.gui;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.spotcam.SpotCamera;
 import dev.spotcam.SpotcamClient;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoublePredicate;
+import java.util.function.DoubleSupplier;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 /** Turns, moves and zooms a camera while looking through it. */
 public final class AimScreen extends FramedScreen {
@@ -20,6 +28,7 @@ public final class AimScreen extends FramedScreen {
 	private final double startX, startY, startZ;
 	private final float startYaw, startPitch, startFov;
 	private final Set<KeyMapping> held = new HashSet<>();
+	private final List<NumberField> fields = new ArrayList<>();
 	private boolean saved;
 	private long lastFrame;
 
@@ -48,6 +57,63 @@ public final class AimScreen extends FramedScreen {
 		save.setPosition(this.width - SpotHud.MARGIN - save.getWidth(), y);
 		this.addRenderableWidget(cancel);
 		this.addRenderableWidget(save);
+		this.addFields(cancel.getX() + cancel.getWidth() + 6, save.getX() - 6, y);
+	}
+
+	/** Exact numbers to read and type over: in a column beside the picture, or in a row under it. */
+	private void addFields(final int left, final int right, final int bottom) {
+		this.fields.clear();
+		int side = this.sideRoom();
+		int gap = 3;
+		int count = side > 0 || right - left >= 5 * 46 ? 5 : right - left >= 3 * 46 ? 3 : 0;
+		int width = side > 0 ? side : Math.min(76, (right - left + gap) / Math.max(1, count) - gap);
+		int x = side > 0 ? SpotHud.MARGIN : left + (right - left - count * (width + gap) + gap) / 2;
+		int y = side > 0 ? bottom - 8 - count * (NumberField.HEIGHT + gap) : bottom + 2;
+		SpotCamera camera = this.camera;
+		String[] letters = {"X", "Y", "Z", "↔", "↕"};
+		String[] names = {"spotcam.aim.x", "spotcam.aim.y", "spotcam.aim.z", "spotcam.aim.yaw", "spotcam.aim.pitch"};
+		DoubleSupplier[] sources = {() -> camera.x, () -> camera.y, () -> camera.z, () -> camera.yaw, () -> camera.pitch};
+		DoubleConsumer[] targets = {v -> camera.x = v, v -> camera.y = v, v -> camera.z = v, v -> camera.yaw = (float)v, v -> camera.pitch = (float)v};
+		DoublePredicate[] limits = {SpotCamera::inWorld, SpotCamera::inWorld, SpotCamera::inWorld, v -> Math.abs(v) <= 360, v -> Math.abs(v) <= 90};
+		for (int i = 0; i < count; i++) {
+			NumberField field = new NumberField(
+				Component.translatable(names[i]), letters[i], x, y, width, sources[i], limits[i], targets[i], this::pasteAll
+			);
+			field.setTooltip(Tooltip.create(Component.translatable(names[i])));
+			this.fields.add(this.addRenderableWidget(field));
+			if (side > 0) {
+				y += NumberField.HEIGHT + gap;
+			} else {
+				x += width + gap;
+			}
+		}
+	}
+
+	/** Takes a whole pasted place, like "192.11 64 -8.5" or the command the game copies with F3 + C. */
+	private boolean pasteAll(final String text) {
+		List<Double> numbers = Arrays.stream(text.strip().split("[\\s/]+")).map(NumberField::parse).filter(Objects::nonNull).toList();
+		if (numbers.size() < 3) {
+			return false;
+		}
+
+		int start = numbers.size() >= 5 ? numbers.size() - 5 : numbers.size() - 3;
+		if (!numbers.subList(start, start + 3).stream().allMatch(SpotCamera::inWorld)) {
+			return false;
+		}
+
+		boolean direction = numbers.size() >= 5 && Math.abs(numbers.get(start + 4)) <= 90;
+		this.camera
+			.moveTo(
+				new Vec3(numbers.get(start), numbers.get(start + 1), numbers.get(start + 2)),
+				direction ? Mth.wrapDegrees(numbers.get(start + 3).floatValue()) : this.camera.yaw,
+				direction ? numbers.get(start + 4).floatValue() : this.camera.pitch
+			);
+		this.minecraft.execute(() -> this.setFocused(null));
+		return true;
+	}
+
+	private boolean isTyping() {
+		return this.getFocused() instanceof NumberField;
 	}
 
 	@Override
@@ -67,6 +133,8 @@ public final class AimScreen extends FramedScreen {
 			this.camera.z += (Math.cos(yaw) * forward - Math.sin(yaw) * side) * step;
 			this.camera.y += up * step;
 		}
+
+		this.fields.forEach(NumberField::follow);
 	}
 
 	private double axis(final KeyMapping positive, final KeyMapping negative) {
@@ -109,6 +177,16 @@ public final class AimScreen extends FramedScreen {
 
 	@Override
 	public boolean keyPressed(final KeyEvent event) {
+		if (this.isTyping()) {
+			if (event.isEscape() || event.isConfirmation()) {
+				this.setFocused(null);
+				return true;
+			}
+
+			this.held.clear();
+			return super.keyPressed(event);
+		}
+
 		if (event.key() == InputConstants.KEY_RETURN) {
 			this.saveAndClose();
 			return true;

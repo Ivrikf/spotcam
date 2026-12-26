@@ -75,14 +75,21 @@ final class DataTest {
 	}
 
 	private static void pictures(final Path folder) throws IOException {
-		// Pictures saved from the web are often WebP, whatever their name says.
 		Path file = folder.resolve("picture.png");
-		Files.write(file, "RIFF0000WEBPVP8 ".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+		Files.write(file, "0000ftypavif0000".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
 		try {
 			PhotoStore.add(file);
-			throw new AssertionError("A WebP picture must be refused");
+			throw new AssertionError("An AVIF picture must be refused");
 		} catch (PhotoStore.UnsupportedPicture e) {
-			check("WebP".equals(e.format), "A WebP picture is named in the message");
+			check("AVIF".equals(e.format), "An unknown format is named in the message");
+		}
+
+		Files.write(file, "RIFF0000WEBPVP8 garbage".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+		try {
+			PhotoStore.add(file);
+			throw new AssertionError("A damaged WebP must be refused");
+		} catch (IOException e) {
+			check(true, "A damaged WebP is refused without a crash");
 		}
 	}
 
@@ -107,6 +114,11 @@ final class DataTest {
 				&& copy.shape == camera.shape && copy.name.equals(camera.name),
 			"A code brings back the same camera, Hebrew name included"
 		);
+		SpotCamera exact = new SpotCamera();
+		exact.x = 192.11;
+		exact.y = 64;
+		exact.z = -8.5;
+		check(exact.placeText().equals("192.11 / 64.00 / -8.50"), "Places are written exactly: " + exact.placeText());
 		check(copy.photo == null, "The photo is not part of a code");
 		int accepted = 0;
 		for (int i = 6; i < code.length(); i++) {

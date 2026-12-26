@@ -174,11 +174,12 @@ final class SpotcamGameTest {
 			context.runOnClient(minecraft -> heart.size = 0.45F);
 
 			// The reference photo.
-			Path photo = copyReference();
+			Path photo = copyReference("reference.webp");
+			Path lossless = copyReference("lossless.webp");
 			context.runOnClient(minecraft -> minecraft.gui.screen().onFilesDrop(List.of(photo)));
 			context.waitForScreen(PhotoScreen.class);
 			context.waitTicks(4);
-			check(heart.photo != null, "A dropped JPG becomes the photo");
+			check(heart.photo != null, "A dropped WebP becomes the photo");
 			check(context.computeOnClient(minecraft -> PhotoStore.texture(heart.photo) != null), "The photo loads");
 			context.takeScreenshot("6-photo");
 			context.getInput().scroll(-4);
@@ -193,6 +194,16 @@ final class SpotcamGameTest {
 				heart.photo.x = 0.02F;
 				heart.photo.y = -0.03F;
 				heart.photo.zoom = 1.0F;
+				heart.photo.opacity = 0.45F;
+			});
+			context.runOnClient(minecraft -> {
+				for (Path other : List.of(lossless, copyReference("reference.jpg"), photo)) {
+					minecraft.gui.screen().onFilesDrop(List.of(other));
+					check(PhotoStore.texture(heart.photo) != null, "This picture opens too: " + other.getFileName().toString().replaceAll("\\d+", ""));
+				}
+
+				heart.photo.x = 0.02F;
+				heart.photo.y = -0.03F;
 				heart.photo.opacity = 0.45F;
 			});
 			Path stored = FabricLoader.getInstance().getConfigDir().resolve("spotcam-photos").resolve(heart.photo.file);
@@ -213,6 +224,24 @@ final class SpotcamGameTest {
 			context.runOnClient(minecraft -> minecraft.gui.setScreen(new AimScreen(heart)));
 			context.waitTicks(4);
 			context.takeScreenshot("10-aim");
+			type(context, 0, "192.11");
+			type(context, 1, "64,5");
+			check(heart.x == 192.11 && heart.y == 64.5, "Typed numbers are used exactly, " + heart.placeText());
+			type(context, 1, "abc");
+			type(context, 0, "99999999999");
+			check(heart.x == 192.11 && heart.y == 64.5, "Nonsense changes nothing");
+			context.takeScreenshot("10b-typing");
+			context.getInput().pressKey(InputConstants.KEY_W);
+			check(context.computeOnClient(minecraft -> minecraft.gui.screen() instanceof AimScreen) && heart.x == 192.11, "Letters go to the box, not to the camera");
+			type(context, 0, "/execute in minecraft:overworld run tp @s 1.25 -48.00 -3.50 12.0 5.0");
+			check(heart.x == 1.25 && heart.y == -48 && heart.z == -3.5 && heart.yaw == 12 && heart.pitch == 5, "The place copied with F3 + C works");
+			type(context, 0, "0 " + EYE_Y + " 0");
+			type(context, 3, "0");
+			type(context, 4, "0");
+			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			context.waitTicks(2);
+			check(context.computeOnClient(minecraft -> minecraft.gui.screen() instanceof AimScreen), "Escape leaves the box first");
+			check(heart.x == 0 && heart.y == EYE_Y && heart.z == 0 && heart.yaw == 0, "Three numbers at once set the place");
 			SpotCamera before = copy(context);
 			context.getInput().scroll(-3);
 			drag(context, 640, 300, 740, 340);
@@ -265,15 +294,26 @@ final class SpotcamGameTest {
 		}
 	}
 
-	private static Path copyReference() {
-		try (InputStream in = SpotcamGameTest.class.getResourceAsStream("/reference.jpg")) {
-			Path file = Files.createTempFile("spotcam-reference", ".jpg");
+	private static Path copyReference(final String name) {
+		try (InputStream in = SpotcamGameTest.class.getResourceAsStream("/" + name)) {
+			Path file = Files.createTempFile("spotcam-", "-" + name);
 			Files.write(file, in.readAllBytes());
 			file.toFile().deleteOnExit();
 			return file;
 		} catch (IOException e) {
 			throw new AssertionError(e);
 		}
+	}
+
+	/** Types into one of the number boxes on the aim screen. */
+	private static void type(final ClientGameTestContext context, final int box, final String text) {
+		context.runOnClient(minecraft -> {
+			var screen = minecraft.gui.screen();
+			EditBox field = screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).skip(box).findFirst().orElseThrow();
+			screen.setFocused(field);
+			field.setValue(text);
+		});
+		context.waitTicks(2);
 	}
 
 	private static SpotWorld world() {

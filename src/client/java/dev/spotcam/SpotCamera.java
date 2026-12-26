@@ -1,6 +1,7 @@
 package dev.spotcam;
 
 import dev.spotcam.photo.SpotPhoto;
+import java.util.Locale;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -19,6 +20,8 @@ public final class SpotCamera {
 	/** Top to bottom, in degrees. */
 	public float fov = 50.0F;
 	public boolean showPlayer = false;
+	/** Writes the camera's exact place under its window. */
+	public boolean showPlace = true;
 	/** Stays on screen when another camera is chosen. */
 	public boolean pinned = false;
 	public Shape shape = Shape.SQUARE;
@@ -38,6 +41,11 @@ public final class SpotCamera {
 		this.z = pos.z;
 		this.yaw = yaw;
 		this.pitch = Math.clamp(pitch, -90.0F, 90.0F);
+	}
+
+	/** The exact place, always with two digits after the point: 192.11 / 64.00 / -8.50 */
+	public String placeText() {
+		return String.format(Locale.ROOT, "%.2f / %.2f / %.2f", this.x, this.y, this.z);
 	}
 
 	/** Repairs values that came from a hand-edited file or from another player. */
@@ -72,7 +80,7 @@ public final class SpotCamera {
 		return clean.toString().strip();
 	}
 
-	private static boolean inWorld(final double value) {
+	public static boolean inWorld(final double value) {
 		return Double.isFinite(value) && Math.abs(value) <= 3.0E7;
 	}
 

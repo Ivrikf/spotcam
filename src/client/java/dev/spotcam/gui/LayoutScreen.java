@@ -130,6 +130,17 @@ public final class LayoutScreen extends SpotScreen {
 		}));
 		row.add(
 			CandyButton.icon(
+				Component.translatable(camera.showPlace ? "spotcam.place_shown" : "spotcam.place_hidden"),
+				camera.showPlace ? CandyButton.Color.PINK : CandyButton.Color.LAVENDER,
+				"place",
+				() -> {
+					camera.showPlace = !camera.showPlace;
+					this.refresh();
+				}
+			)
+		);
+		row.add(
+			CandyButton.icon(
 				Component.translatable(camera.showPlayer ? "spotcam.me_shown" : "spotcam.me_hidden"),
 				camera.showPlayer ? CandyButton.Color.PINK : CandyButton.Color.LAVENDER,
 				camera.showPlayer ? "eye" : "eye_off",
@@ -259,7 +270,7 @@ public final class LayoutScreen extends SpotScreen {
 		if (world != null) {
 			for (SpotCamera other : world.windows()) {
 				if (other != this.camera) {
-					SpotHud.drawWindow(graphics, other, SpotHud.frame(this.width, this.height, other), false);
+					SpotHud.drawWindow(graphics, other, SpotHud.frame(this.width, this.height, other), false, false);
 				}
 			}
 		}
@@ -276,7 +287,7 @@ public final class LayoutScreen extends SpotScreen {
 		boolean overBar = this.bar.contains(mouseX, mouseY);
 		boolean overCorner = !overBar && this.overCorner(frame, mouseX, mouseY);
 		boolean overWindow = !overBar && frame.contains(mouseX, mouseY);
-		SpotHud.drawWindow(graphics, this.camera, frame, this.drag != null || overCorner || overWindow);
+		SpotHud.drawWindow(graphics, this.camera, frame, this.drag != null || overCorner || overWindow, true);
 		for (int corner = 0; corner < 4; corner++) {
 			int x = frame.x() - 2 + (corner % 2) * (frame.width() + 4);
 			int y = frame.y() - 2 + (corner / 2) * (frame.height() + 4);
@@ -390,7 +401,7 @@ public final class LayoutScreen extends SpotScreen {
 	private void moveTo(final double x, final double y) {
 		SpotHud.Frame frame = this.frame();
 		double roomX = Math.max(1, this.width - 2 * SpotHud.MARGIN - frame.width());
-		double roomY = Math.max(1, this.height - 2 * SpotHud.MARGIN - frame.height());
+		double roomY = Math.max(1, SpotHud.roomY(this.height, this.camera) - frame.height());
 		double px = Math.clamp(x - SpotHud.MARGIN, 0, roomX);
 		double py = Math.clamp(y - SpotHud.MARGIN, 0, roomY);
 		this.snappedX = Math.abs(px - roomX / 2) <= SNAP;
